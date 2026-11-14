@@ -96,7 +96,7 @@ Cultivation-Card-Game/Doc/
 
 ## 按任务读取（AI入口）
 
-项目指令见根目录 `AGENTS.md`；可自动发现的项目skill位于 `.agents/skills/cultivation-card-authoring/SKILL.md`。先选任务，再读取以下材料，不全量加载知识库。
+项目指令见根目录 `AGENTS.md`；通用入口位于 `.agents/skills/cultivation-card-authoring/SKILL.md`。剧情任务读取 [剧情专用 skill](../.agents/skills/cultivation-event-authoring/SKILL.md) 及 [剧情设计交接](世界书设定相关/剧情设计交接.md)，再按任务读取材料，不全量加载知识库。不会自动发现 skill 的 AI 也应直接读取这些入口。
 
 | 任务 | 优先读取 | 按需补充 |
 |---|---|---|
@@ -104,6 +104,8 @@ Cultivation-Card-Game/Doc/
 | EJS、动态门禁、变量 | [EJS变量写作经验](01-规范与开发指南/EJS变量写作经验.md) | [门禁条件参考词典](01-规范与开发指南/门禁条件参考词典.md)、实际变量结构、更新规则 |
 | 长线剧情、聚焦、正文面板 | [事件写作规范](01-规范与开发指南/事件写作规范.md)、[事件骨架与节点编写参考](01-规范与开发指南/事件骨架与节点编写参考.md)、[逐幕条件表](03-专项重构与验证/南疆逐幕条件表.md) | [最新按幕验证](03-专项重构与验证/剧情按幕改造-实施与验证.md)、[对话复盘](03-专项重构与验证/精简剧情规则对话复盘.md) |
 | 宗门日常 | [事件骨架与节点编写参考](01-规范与开发指南/事件骨架与节点编写参考.md)、[日常经验](01-规范与开发指南/日常类事件编写经验.md) | 宗门总览、人物条目、当前集合实现；未接入地区保持原状 |
+| 剧情设计、剧情表格编辑、作者批注、节点审阅 | [剧情专用 skill](../.agents/skills/cultivation-event-authoring/SKILL.md)、[剧情设计交接](世界书设定相关/剧情设计交接.md)、[剧情工坊使用说明](../tools/plot%20design%20tools/plot-designer/README.md) | 作者保存后的 `tools/plot design tools/plot-designer/data/剧情设计.csv`；读取四层批注，保留未确认意见，区分 Doc 源表与工作计划，不自动修改运行世界书 |
+| 按 CSV 扩写、评估扩写稿 | [受限扩写模式](../.agents/skills/cultivation-event-authoring/references/受限扩写模式.md)、[扩写审核清单](../.agents/skills/cultivation-event-authoring/references/扩写审核清单.md) | 经剧情专用 skill 定位维护源后，正式扩写直接更新对应世界书源码；便宜扩写 AI 只做基础检查，完整审核由独立审核 AI 执行，不默认生成两份报告或同步测试卡 |
 | 人物、宗门、地域与秘境 | 对应CSV中的相关行 | [人物结构](世界书设定相关/人物世界书结构设计.md)、[宗门流程](世界书设定相关/宗门细化工作流程.md)、[大陆规则](世界书设定相关/大陆细化规则.md) |
 | 开局、物品与资格 | [开局审核](01-规范与开发指南/开局条件审核.txt)、[开局清单](世界书设定相关/开局清单.csv) | 当前开局源、同源首幕数据、初始化与导出代码 |
 | 地球与历法 | [地球蓝图](世界书设定相关/地球蓝图.md)、[历法兼容](世界书设定相关/修仙历统一与兼容说明.md) | 地球落地、讨论纪要与待办 |

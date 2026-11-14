@@ -1,0 +1,141 @@
+"""Local story CSV workspace. Python standard library only."""
+from pathlib import Path
+from http.server import HTTPServer, SimpleHTTPRequestHandler
+import argparse, csv, io, json, shutil, webbrowser, hashlib, secrets
+
+ROOT = Path(__file__).resolve().parent
+SOURCE = ROOT.parents[2] / 'Doc/世界书设定相关/凡界剧情.csv'
+WORK = ROOT / 'data/剧情设计.csv'
+LIMIT = 10 * 1024 * 1024
+EXPORT_BINDING = None
+
+def choose_export_target():
+    import tkinter as tk
+    from tkinter import filedialog
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes('-topmost', True)
+    try:
+        return filedialog.askopenfilename(parent=root, title='选择要覆盖的原 CSV（绑定后直接覆盖）',
+                                         filetypes=[('CSV', '*.csv')])
+    finally:
+        root.destroy()
+
+def validate_csv(text):
+    records = list(csv.reader(io.StringIO(text), strict=True))
+    if not records or not {'剧情编号','剧情名称','节点编号','节点类型'}.issubset(records[0]): raise ValueError('缺少必要表头')
+    if len(set(records[0])) != len(records[0]) or any(not h for h in records[0]): raise ValueError('表头为空或重复')
+    if any(len(r) != len(records[0]) for r in records[1:]): raise ValueError('记录列数不一致')
+
+def write_csv(target, text):
+    target.parent.mkdir(exist_ok=True)
+    tmp = target.with_suffix('.tmp')
+    try:
+        tmp.write_text('\ufeff' + text, encoding='utf-8', newline='')
+        if target.exists(): shutil.copy2(target, target.with_suffix('.bak.csv'))
+        tmp.replace(target)
+    finally:
+        if tmp.exists(): tmp.unlink()
+
+class Handler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        # Keep the editor's HTML, modules and styles current after local edits.
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
+    def guess_type(self, path):
+        if str(path).endswith('.mjs'): return 'text/javascript'
+        return super().guess_type(path)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(ROOT), **kwargs)
+
+    def valid_host(self):
+        return self.headers.get('Host') in (f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}')
+
+    def reply(self, status, body, kind='text/plain; charset=utf-8'):
+        data = body.encode('utf-8')
+        self.send_response(status)
+        self.send_header('Content-Type', kind)
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if not self.valid_host():
+            return self.reply(403, '仅允许本机访问')
+        if self.path == '/api/status':
+            return self.reply(200, json.dumps({'exportProtocol': 'overwrite-csv-v1'}), 'application/json')
+        if self.path == '/api/source':
+            if not SOURCE.exists(): return self.reply(404, '找不到凡界剧情.csv，请手动导入')
+            return self.reply(200, SOURCE.read_text(encoding='utf-8-sig'), 'text/csv; charset=utf-8')
+        if self.path == '/api/work':
+            target = WORK if WORK.exists() else SOURCE
+            if not target.exists(): return self.reply(404, '尚无工作文件或示例，请导入 CSV')
+            return self.reply(200, json.dumps({'name': target.name, 'csv': target.read_text(encoding='utf-8-sig')}, ensure_ascii=False), 'application/json; charset=utf-8')
+        # Only serve UI assets, not work files, backups, source, or arbitrary paths.
+        if self.path.split('?')[0] not in ('/', '/index.html', '/app.mjs', '/core.mjs', '/style.css'):
+            return self.reply(404, '未找到')
+        super().do_GET()
+
+    def do_POST(self):
+        global EXPORT_BINDING
+        if self.path not in ('/api/save', '/api/bind-export', '/api/export') or not self.valid_host(): return self.reply(403, '不允许的请求')
+        origin = self.headers.get('Origin')
+        if origin and origin not in (f'http://127.0.0.1:{self.server.server_port}', f'http://localhost:{self.server.server_port}'):
+            return self.reply(403, '只接受本工具页面的保存请求')
+        if self.path == '/api/bind-export':
+            if not origin: return self.reply(403, '请从工具页面绑定原文件')
+            try:
+                selected = choose_export_target()
+                if not selected: return self.reply(200, json.dumps({'cancelled': True}), 'application/json')
+                target = Path(selected).resolve()
+                if target.suffix.lower() != '.csv': raise ValueError('请选择 CSV 文件')
+                raw = target.read_bytes()
+                if len(raw) > LIMIT: raise ValueError('文件超过 10 MB')
+                validate_csv(raw.decode('utf-8-sig'))
+                EXPORT_BINDING = {'path': target, 'token': secrets.token_urlsafe(32), 'digest': hashlib.sha256(raw).hexdigest()}
+                return self.reply(200, json.dumps({'path': str(target), 'token': EXPORT_BINDING['token']}, ensure_ascii=False), 'application/json; charset=utf-8')
+            except Exception as e:
+                return self.reply(400, '绑定失败：' + str(e))
+        if not self.headers.get('Content-Type', '').startswith('text/csv'): return self.reply(415, '需要 CSV 内容')
+        try:
+            size = int(self.headers.get('Content-Length', '0'))
+            if size <= 0 or size > LIMIT: return self.reply(413, '文件为空或超过 10 MB')
+            text = self.rfile.read(size).decode('utf-8-sig')
+            validate_csv(text)
+            if self.path == '/api/export':
+                binding = EXPORT_BINDING
+                if not binding or not secrets.compare_digest(self.headers.get('X-Export-Token', ''), binding['token']):
+                    return self.reply(409, '原文件绑定已失效，请重新绑定')
+                target = binding['path']
+                if not target.exists() or hashlib.sha256(target.read_bytes()).hexdigest() != binding['digest']:
+                    return self.reply(409, '原文件已被其他程序修改或移动，请核对后重新绑定，未覆盖')
+                write_csv(target, text)
+                binding['digest'] = hashlib.sha256(target.read_bytes()).hexdigest()
+                return self.reply(200, '已覆盖原文件：' + str(target))
+            write_csv(WORK, text)
+            return self.reply(200, '已保存')
+        except (UnicodeError, ValueError, csv.Error) as e:
+            return self.reply(400, 'CSV 无效：' + str(e))
+        except OSError as e:
+            return self.reply(500, '文件保存失败：' + str(e))
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--port', type=int, default=8768)
+    parser.add_argument('--open', action='store_true')
+    args = parser.parse_args()
+    try:
+        server = HTTPServer(('127.0.0.1', args.port), Handler)
+    except OSError:
+        print(f'Port {args.port} is occupied. Close the previous window or use --port to choose another port.')
+        raise SystemExit(1)
+    # Single request thread serializes saves and keeps the backup predictable.
+    print(f'Plot designer: http://127.0.0.1:{args.port}/', flush=True)
+    print('Ctrl+C to stop. Work saves go to data/. Export overwrites only the CSV selected by the author.', flush=True)
+    if args.open: webbrowser.open(f'http://127.0.0.1:{args.port}/')
+    try: server.serve_forever()
+    except KeyboardInterrupt: pass
+    finally: server.server_close()

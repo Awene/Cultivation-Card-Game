@@ -2,3 +2,7 @@
 *-测试.png
 *.test.png
 本格修仙-测试.png
+
+# 剧情工坊及本地 Python 检查产生的缓存、上一版 CSV 备份
+__pycache__/
+*.bak.csv
