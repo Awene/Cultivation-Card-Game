@@ -1,3 +1,4 @@
+@@if getLocalVar('本格地球设定') !== '无灵气'
 <%_ {
 const 人物关系 = getMessageVar('stat_data.关系列表') || {};
 const 具体地点 = String(getMessageVar('stat_data.地点.具体地点') || '');

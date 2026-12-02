@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
-import {chatRuntime,pluginSourcePath} from './ejs_chat_runtime.mjs';
+import {activeEntrySource,chatRuntime,pluginSourcePath} from './ejs_chat_runtime.mjs';
 const require=createRequire(resolve('../tavern_helper_template-main/package.json'));
 const YAML=require('yaml'),ts=require('typescript'),z=require('zod').z,_=require('lodash');
 const read=p=>fs.readFileSync(p,'utf8').replace(/\r\n/g,'\n');
@@ -12,9 +12,15 @@ new vm.Script(read(pluginSourcePath.replace('function/chat.ts','3rdparty/ejs.js'
 let checks=0;
 const ok=(v,m)=>{assert(v,m);checks++;};
 const base={'stat_data.地点.世界':'地球','stat_data.地点.地域':'中国','stat_data.地点.具体地点':'北京-华夏修真科学技术大学','stat_data.时间':{年:7026,月:1,日:1},'stat_data.关系列表':{},'stat_data.修炼进度.境界':'炼气初期'};
-function render(src,vars={},messages=[]){
+function render(src,vars={},messages=[],mode,math=Math){
   const values={...base,...vars};
-  return ejsModule.exports.render(src,{getMessageVar:(k,o={})=>k in values?values[k]:o.defaults,...chatRuntime(messages)});
+  const env = {
+    Math: math,
+    getMessageVar:(k,o={})=>k in values?values[k]:o.defaults, ...chatRuntime(messages),
+    getLocalVar:key=>key === '本格地球设定' ? mode : undefined,
+    getvar:key=>key === '路由激活规则' ? '["[时间推进规则]"]' : undefined,
+  };
+  return ejsModule.exports.render(activeEntrySource(ejsModule.exports,src,env),env);
 }
 const config=YAML.parse(read('本格修仙.yaml'));
 const entries=config.条目.filter(e=>e.文件?.startsWith('世界书\\地球\\'));
@@ -126,7 +132,7 @@ const arrayModule={exports:{}};
 new Function('module','exports','require',arraySrc)(arrayModule,arrayModule.exports,require);
 const frontSrc=ts.transpileModule(read('../tavern_helper_template-main/src/修仙状态栏/schema.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
 const frontModule={exports:{}};
-new Function('module','exports','require','_',frontSrc)(frontModule,frontModule.exports,k=>k.includes('string-array')?arrayModule.exports:k.includes('cultivation-calendar')?require('./util/cultivation-calendar.js'):require(k),_);
+new Function('module','exports','require','_',frontSrc)(frontModule,frontModule.exports,k=>k.includes('string-array')?arrayModule.exports:k.startsWith('../../util/')?require('./util/'+k.split('/').pop()):require(k),_);
 for(const [label,schema] of [['卡内',card],['前端',frontModule.exports.Schema]])for(const w of ['地球','冥界','凡界','灵界','仙界']){
   const input={地点:{世界:w,地域:'中国',具体地点:'北京'},固定资产:{住处:{所在地:`${w}·中国·北京`}},时间:{年:7026,月:1,日:1,时辰:'午时'}};
   const result=schema.parse(input);
@@ -136,7 +142,61 @@ for(const [label,schema] of [['卡内',card],['前端',frontModule.exports.Schem
   const progress=schema.parse({...input,事件:{进度:{地球名胜:{'龙门·回澜石窟':'完成救援，阵件已移交'}}}});
   ok(progress.事件.进度.地球名胜['龙门·回澜石窟']==='完成救援，阵件已移交',label+'探索记录持久化');
 }
+// 同一地点与关键词分别在两种聊天设定下生成。包括关系表已有旧人物的情况。
+const quiet = '无灵气';
+const quietEntry = config.条目.find(e=>e.名称==='[mvu_plot]地域-无灵气地球');
+const lore = e => read(e.文件.replaceAll('\\','/')+'.txt');
+const refs = {'stat_data.关系列表':{梁知衡:{好感度:90}}};
+const mentions = ['地球，北京修科大，梁知衡'];
+const newIntro = render(lore(quietEntry),refs,mentions,quiet);
+ok(newIntro.includes('点拨') && newIntro.includes('素无往来') && newIntro.includes('修仙历'),'无灵气总览');
+ok(render(lore(quietEntry),{},[],undefined)==='' && render(lore(quietEntry),{},[],'灵气复苏')==='','复苏模式隐藏新总览');
+for (const e of entries) ok(render(lore(e),refs,mentions,quiet)==='',e.名称+'无灵气档完全排除');
+const away={'stat_data.地点.世界':'凡界'};
+ok(render(lore(quietEntry),away,[],quiet)==='' && render(lore(quietEntry),away,mentions,quiet).includes('素无往来'),'外界只在涉及地球时读取');
+for(const d of ['7026-01-01','7028-01-01','7030-01-01','7050-01-01']){
+  const v={'stat_data.时间':date(d)};
+  ok(render(cultivation,v,[],quiet)===render(cultivation,v),'修士的整段修炼规则相同 '+d);
+}
+const mortal={'stat_data.修炼进度.境界':'凡人','stat_data.修炼进度':{境界:'凡人'}};
+const disciple={'stat_data.修炼进度.境界':'炼气初期','stat_data.修炼进度':{境界:'炼气初期'}};
+const fixedMath=Object.assign(Object.create(Math),{random:()=>0.25});
+const sharedRules=fs.readdirSync('世界书').filter(name=>name.endsWith('规则].txt') && name!=='[修为获取规则].txt');
+for(const file of [...sharedRules,'世界设定-灵根与体质.txt']){
+  const src=read('世界书/'+file);
+  for(const actor of [mortal,disciple]){
+    const old=render(src,actor,[],'灵气复苏',fixedMath);
+    ok(old.trim() && old===render(src,actor,[],quiet,fixedMath),file+' 两版地球逐字一致 '+actor['stat_data.修炼进度.境界']);
+  }
+}
+const initiation='地球本土凡人经修仙者点拨';
+ok(render(cultivation,mortal,[],quiet).includes(initiation),'本土凡人打坐需先受点拨');
+ok(!render(cultivation,mortal,[],'灵气复苏').includes(initiation),'复苏地球沿用原入门条件');
+ok(render(cultivation,{...mortal,...away},[],quiet)===render(cultivation,{...mortal,...away}),'凡界凡人的修炼不受地球选择影响');
+const talentVars={...mortal,'stat_data.灵根.品阶':'单灵根','stat_data.灵根':{品阶:'单灵根'}};
+for(const file of ['世界层级','世界设定-世界观','世界设定-修为境界','世界设定-经济系统','世界设定-伦理']){
+  const src=read('世界书/'+file+'.txt');
+  ok(!/仙改委|培养机构提供|各国机构竞相|元婴为地球顶尖战力|凡界修士为应对归墟|北太平洋中部公海|工业制石/.test(render(src,talentVars,[],quiet)),'无复苏社会设定：'+file);
+}
+const realms=read('世界书/世界设定-修为境界.txt');
+const mortalWithoutRoots={...mortal,'stat_data.灵根':{品阶:'无灵根'}};
+const quietRealms=render(realms,mortalWithoutRoots,[],quiet);
+const revivedRealms=render(realms,mortalWithoutRoots,[],'灵气复苏');
+ok(quietRealms.includes('接续灵根:') && quietRealms.includes('自身灵根不变') && quietRealms.includes('天机屏蔽'),'无灵气地球保留灵根与境界神通');
+ok(revivedRealms.includes('地球修行社会:') && !quietRealms.includes('地球修行社会:') && revivedRealms.split('地球修行社会:')[0]===quietRealms.split('</realm_power_level>')[0],'境界设定只区分修行社会');
+const economy=read('世界书/世界设定-经济系统.txt');
+const prices=out=>out.slice(out.indexOf('# 物品定价公式'),out.indexOf('按当地货币与市场定价。'));
+const quietTrade=render(economy,{},[],quiet), revivedTrade=render(economy,{},[],'灵气复苏');
+ok(quietTrade.includes('标准基准价') && prices(quietTrade)===prices(revivedTrade),'两版地球的修行物品估价一致');
+ok(revivedTrade.includes('美元兑换') && !quietTrade.includes('美元兑换'),'只有复苏地球有公开灵石汇率');
+const updates=read('世界书/变量/[mvu_update]变量更新规则.yaml');
+ok(render(updates,mortal,[],quiet).includes('公共事务') && !render(updates,mortal,[],quiet).includes('| 灵气潮汐 |'),'世界推进传闻采用本地类别');
+ok(render(updates,away,[],quiet).includes('| 灵气潮汐 |'),'凡界世界推进沿用凡界传闻');
+for(const p of fs.readdirSync('世界书/灵感库')){
+  const src=read('世界书/灵感库/'+p);
+  ok(!render(src,{},[],quiet) && !!render(src,away,[],quiet) && !!render(src),p+'按所在地生效');
+}
 // 所有新条目与全局分支拼接，验证块作用域。
-render(entries.map(e=>read(e.文件.replaceAll('\\','/')+'.txt')).join('\n')+'\n'+cultivation);
+render(entries.map(e=>activeEntrySource(ejsModule.exports,lore(e),{getLocalVar:()=>undefined})).join('\n')+'\n'+cultivation);
 ok(true,'拼接求值无重声明');
 console.log(`PASS: ${checks} Earth routing, dates, NPCs, coefficients, registration and schema checks.`);

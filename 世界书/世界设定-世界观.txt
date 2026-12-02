@@ -51,5 +51,7 @@ const 地球版本 = `<overview>
 </overview>`;
 const outputText = world === '地球' ? 地球版本 : world === '冥界' ? 冥界版本 : world === '灵界' ? 灵界版本 : 凡界版本;
 _%>
+<%_ if (world !== '地球' || getLocalVar('本格地球设定') !== '无灵气') { _%>
 <%- outputText %>
+<%_ } _%>
 <%_ } _%>

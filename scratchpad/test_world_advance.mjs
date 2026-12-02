@@ -10,6 +10,7 @@ const YAML = require('yaml');
 // These templates only use plain EJS code/interpolation blocks; evaluate both branches
 // without installing anything into the user's front-end dependency tree.
 const ejs = { render(source, values) {
+  values = { getLocalVar: () => undefined, getMessageVar: () => undefined, ...values };
   let code = 'let out = "";\n', cursor = 0;
   for (const match of source.matchAll(/<%([_=\-]?)([\s\S]*?)(?:[_\-])?%>/g)) {
     code += 'out += ' + JSON.stringify(source.slice(cursor, match.index)) + ';\n';

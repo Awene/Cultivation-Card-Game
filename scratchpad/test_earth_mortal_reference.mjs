@@ -3,14 +3,15 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
-import {chatRuntime, pluginSourcePath} from './ejs_chat_runtime.mjs';
+import {activeEntrySource, chatRuntime, pluginSourcePath} from './ejs_chat_runtime.mjs';
 const require = createRequire(resolve('../tavern_helper_template-main/package.json'));
 const YAML = require('yaml');
 const read = p => fs.readFileSync(p, 'utf8');
 const mod = {exports: {}};
 new vm.Script(read(pluginSourcePath.replace('function/chat.ts', '3rdparty/ejs.js')))
   .runInNewContext({module: mod, exports: mod.exports});
-const source = read('世界书/地球/[mvu_plot]地球版凡界简述.txt');
+const revivedSource = path => activeEntrySource(mod.exports,read(path),{getLocalVar:()=>undefined});
+const source = revivedSource('世界书/地球/[mvu_plot]地球版凡界简述.txt');
 const render = (messages = [], world = '地球', location = '') => mod.exports.render(source, {
   getMessageVar: k => ({'stat_data.地点.世界': world, 'stat_data.地点.具体地点': location})[k],
   ...chatRuntime(messages),
@@ -38,7 +39,7 @@ const entry = config.条目[index];
 ok(entry.启用 && entry.激活策略.类型 === '蓝灯', '启用蓝灯');
 ok(entry.插入位置.顺序 === 53 && config.条目[index - 1].插入位置.顺序 === 52, '紧接地球总览');
 ok(entry.递归.不可激活其他条目, '不递归激活凡界条目');
-const earth = read('世界书/地球/[mvu_plot]地球总览.txt');
+const earth = revivedSource('世界书/地球/[mvu_plot]地球总览.txt');
 const joined = mod.exports.render(earth + '\n' + source, {
   getMessageVar: k => ({'stat_data.地点.世界':'地球', 'stat_data.时间':{年:7026}})[k],
   ...chatRuntime([]),

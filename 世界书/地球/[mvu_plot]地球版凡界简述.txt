@@ -1,3 +1,4 @@
+@@if getLocalVar('本格地球设定') !== '无灵气'
 <%_ { _%>
 <%_
 let outputText = '';
