@@ -18,10 +18,10 @@ for (const name of ['自定义开局', '状态栏', '正文美化']) {
     local.最大深度 = null;
   }
 }
-// Preserve the agreed daily-test exclusion without removing the entry or its content.
+// Include the independently gated southern daily collection in the full test card.
 const daily = test.条目.find(x => x.名称 === '[事件]五毒教-日常');
 if (!daily) throw Error('Missing daily entry');
-daily.启用 = false;
+daily.启用 = true;
 if (test.条目.length !== source.条目.length) throw Error('Incomplete worldbook');
 fs.writeFileSync('本格修仙-测试.yaml', YAML.stringify(test));
 console.log(`Full test configuration prepared: ${test.条目.length} entries; shared source content.`);

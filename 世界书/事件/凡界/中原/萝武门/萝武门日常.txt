@@ -15,14 +15,25 @@
 // 1. 事件状态与底层互斥门禁
 const 标题   = getMessageVar('stat_data.事件.标题', { defaults: '' }) || '';
 const 已完成 = getMessageVar('stat_data.事件.已完成事件', { defaults: [] }) || [];
-const 做过   = (n) => 已完成.includes(n);
+const 规范名 = s => String(s || '').trim().replace(/[·・.\s/\\~]/g, '');
+const 已完成集合 = new Set(已完成.map(规范名));
+const 做过   = (n) => 已完成.includes(n) || 已完成集合.has(规范名(n));
 const 无大事件 = 标题 === '';
 let 本轮已触发 = false;
 
 // 2. 小型事件门禁评估器端口 (自动前置: 无大事件 + 未做过 + 本轮未触发其他小事件)
 const 门禁放行 = (事件名, ...附加条件) => {
   if (!无大事件 || 做过(事件名) || 本轮已触发) return false;
-  return 附加条件.every(cond => typeof cond === 'function' ? cond() : Boolean(cond));
+  const 放行 = 附加条件.every(cond => typeof cond === 'function' ? cond() : Boolean(cond));
+  if (放行) {
+    本轮已触发 = true;
+    try {
+      const payload = JSON.stringify({ 集合: '萝武门日常', 名称: 事件名, 阶段: 'once' });
+      if (typeof setLocalVar === 'function') setLocalVar('本轮触发日常', payload);
+      else if (typeof setvar === 'function') setvar('本轮触发日常', payload, { scope: 'local' });
+    } catch (_) {}
+  }
+  return 放行;
 };
 
 // 3. 本文件专属语义门禁 (100% 纯 stat_data 驱动；速查见 Doc/01-规范与开发指南/门禁条件参考词典.md)
@@ -32,13 +43,14 @@ const 具体地点 = String(getMessageVar('stat_data.地点.具体地点', { def
 const 在地     = (kw) => 具体地点.includes(kw);
 const 在域     = (r) => 地域.includes(r);
 
-// 精准萝武门宗门领地判定 (严格限定中原灼华山与萝武门核心地标)
+// 精准萝武门宗门领地判定 (第一、二层严格限定「凡界 · 中原」，杜绝跨界/跨域同名地点串台)
+const 界域匹配 = 世界 === '凡界' && (!地域 || 在域('中原') || 在域('灼华山'));
 const 在萝武门设施 = 在地('灼华') || 在地('擎天') || 在地('万重瀑') || 在地('熔岩窟') || 在地('百药') ||
   在地('养元') || 在地('切磋') || 在地('练场') || 在地('外门') || 在地('通铺') || 在地('内门') ||
   在地('洞府') || 在地('静室') || 在地('山门') || 在地('迎客') || 在地('居所');
-const 在萝武门内 = 在域('萝武') || 在地('萝武') ||
+const 在萝武门内 = 界域匹配 && (在域('萝武') || 在地('萝武') ||
   ((在域('中原') || 在域('灼华山')) && 在萝武门设施) ||
-  (在地('擎天殿') || 在地('万重瀑') || 在地('熔岩窟') || 在地('灼华池') || 在地('百药峰') || 在地('养元殿'));
+  (在地('擎天殿') || 在地('万重瀑') || 在地('熔岩窟') || 在地('灼华池') || 在地('百药峰') || 在地('养元殿')));
 
 const 身份List = getMessageVar('stat_data.身份', { defaults: [] });
 const 身份文本 = Array.isArray(身份List) ? 身份List.join(' ') : String(身份List);

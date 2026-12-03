@@ -926,6 +926,7 @@ const TaskSchema = z.object({
   本幕进行中: z.preprocess(normalizeBoolean, z.boolean()).prefault(false),
   分支: z.string().prefault(""),
   推进线索: z.string().optional(),
+  当前节点: z.string().optional(),
   // 剧情标识与里程碑
   类别: z.preprocess((input) => normalizeLooseString(input, ""), z.string()).prefault(""),
   幕次: z.preprocess((input) => normalizeLooseString(input, ""), z.string()).prefault(""),
@@ -1583,9 +1584,15 @@ function preservePlotRecords(command, variables) {
   const parts = splitPath(command.args[0]);
   if (command.type === "insert") parts.push(String(tryParseValue(command.args[1])));
   if (parts[0] === "事件" && parts[1] === "聚焦模式") return false;
+  // 已完成事件只增不减，禁止 AI 删除任何历史完成记录。
+  if (command.type === "delete" && parts[0] === "事件" && parts[1] === "已完成事件") return false;
   if (!["set", "insert"].includes(command.type)) return true;
   const index = command.args.length - 1;
   const value = tryParseValue(command.args[index]);
+  // 禁止 AI 为已完成事件重新建卡或重新聚焦，确保所有事件严格一次性。
+  const completedList = data.事件?.已完成事件 || [];
+  if (parts[0] === "历练" && parts.length >= 2 && hasCompletedEvent(completedList, parts[1])) return false;
+  if (parts[0] === "事件" && parts[1] === "标题" && value && hasCompletedEvent(completedList, value)) return false;
   // Empty collection snapshots are not item consumption or technique removal.
   // Require explicit child deletion; do not let an omitted NPC/player inventory erase owned records.
   if (parts.length === 1 && ["物品", "功法"].includes(parts[0]) &&
@@ -1614,7 +1621,7 @@ function preservePlotRecords(command, variables) {
     const old = data.事件 || {};
     const next = _.merge({}, old, value);
     if (old.聚焦模式) next.聚焦模式 = old.聚焦模式;
-    next.已完成事件 = Array.from(new Set([...(old.已完成事件 || []), ...(value.已完成事件 || [])]));
+    next.已完成事件 = mergeCompletedEvents(old.已完成事件, value.已完成事件);
     if (old.聚焦模式 === "手动" && old.标题 && next.标题 && next.标题 !== old.标题) {
       next.标题 = old.标题; next.阶段 = old.阶段;
     }
@@ -1635,6 +1642,19 @@ function jsonPatchPreprocessor(_variables, commands) {
     // 1. 先修正路径(args[0] 是 path, 对 move 命令 args[1] 也是 path)
     if (cmd.args.length > 0) cmd.args[0] = fixPath(cmd.args[0]);
     if (cmd.type === "move" && cmd.args.length > 1) cmd.args[1] = fixPath(cmd.args[1]);
+    const plotPath = splitPath(cmd.args[0]);
+    if (["set", "insert"].includes(cmd.type) && plotPath.length >= 2 &&
+        plotPath[0] === "历练" && ["万毒祖窟/噬心蛊鸣", "万毒祖窟·噬心蛊鸣"].includes(plotPath[1])) {
+      const records = _variables?.stat_data?.历练 || {};
+      const actualKey = Object.hasOwn(records, "万毒祖窟噬心蛊鸣")
+        ? "万毒祖窟噬心蛊鸣"
+        : (Object.hasOwn(records, "万毒祖窟·噬心蛊鸣") ? "万毒祖窟·噬心蛊鸣" : null);
+      if (!actualKey) {
+        commands.splice(ci, 1); continue;
+      }
+      plotPath[1] = actualKey;
+      cmd.args[0] = joinPath(plotPath);
+    }
     const targets = [splitPath(cmd.args[0])];
     if (cmd.type === 'insert') targets[0].push(String(tryParseValue(cmd.args[1])));
     if (cmd.type === 'move') targets.push(splitPath(cmd.args[1]));
@@ -1693,28 +1713,111 @@ function jsonPatchPreprocessor(_variables, commands) {
   dropHarmlessMissingDeletes(_variables, commands);
 }
 
+// ===== 一次性事件自动记账（确定性兜底，不依赖 AI 记忆）=====
+const TRIGGERED_EVENT_VAR = "本轮触发日常";
+
+function normalizeEventName(name) {
+  return String(name ?? "").trim().replace(/[·・.\s/\\~]/g, "");
+}
+
+function hasCompletedEvent(completedList, name) {
+  const target = normalizeEventName(name);
+  if (!target || !Array.isArray(completedList)) return false;
+  return completedList.some((item) => normalizeEventName(item) === target);
+}
+
+function mergeCompletedEvents(...lists) {
+  const seen = new Set();
+  const result = [];
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const raw of list) {
+      const text = String(raw ?? "").trim();
+      const norm = normalizeEventName(text);
+      if (!norm || seen.has(norm)) continue;
+      seen.add(norm);
+      result.push(text);
+    }
+  }
+  return result;
+}
+
+function getChatMetaVars() {
+  try {
+    const host = window.parent && window.parent !== window ? window.parent : window;
+    const ctx = host?.SillyTavern?.getContext?.() || window?.SillyTavern?.getContext?.();
+    return ctx?.chatMetadata?.variables || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function clearTriggeredDailyEvent() {
+  const vars = getChatMetaVars();
+  if (vars && Object.hasOwn(vars, TRIGGERED_EVENT_VAR)) delete vars[TRIGGERED_EVENT_VAR];
+}
+
+function consumeTriggeredDailyEvent() {
+  const vars = getChatMetaVars();
+  if (!vars || !vars[TRIGGERED_EVENT_VAR]) return null;
+  const raw = vars[TRIGGERED_EVENT_VAR];
+  delete vars[TRIGGERED_EVENT_VAR];
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (parsed && typeof parsed === "object" && parsed.名称) return parsed;
+  } catch (_) {
+    /* 忽略异常格式 */
+  }
+  return null;
+}
+
+function autoBookkeepOneTimeEvents(event, oldEvent) {
+  if (!event || typeof event !== "object") return;
+  // 1. 已完成事件单调递增，AI 不得覆盖或清空历史记录。
+  event.已完成事件 = mergeCompletedEvents(oldEvent?.已完成事件, event.已完成事件);
+
+  // 2. 消费本轮世界书 EJS 写入的触发信号，由代码确定性推进两轮小事件或锁死一次性事件。
+  const triggered = consumeTriggeredDailyEvent();
+  if (triggered && triggered.名称) {
+    const collection = String(triggered.集合 || "").trim();
+    const name = String(triggered.名称 || "").trim();
+    const stage = String(triggered.阶段 || "").trim();
+    if (stage === "start") {
+      if (!hasCompletedEvent(event.已完成事件, name) && collection) {
+        if (!isPlainRecord(event.进度)) event.进度 = {};
+        event.进度[collection] = { 名称: name, 状态: "待回应" };
+        console.info(`[事件自动记账] 登记两轮小事件待回应: ${collection} -> ${name}`);
+      }
+    } else if (stage === "end" || stage === "once") {
+      if (!hasCompletedEvent(event.已完成事件, name)) {
+        event.已完成事件.push(name);
+      }
+      if (collection && isPlainRecord(event.进度) && Object.hasOwn(event.进度, collection)) {
+        delete event.进度[collection];
+      }
+      console.info(`[事件自动记账] 永久锁定一次性事件: ${name} (${stage})`);
+    }
+  }
+
+  // 3. 自愈清理：任何已在 已完成事件 中的事件，不得残留在 事件.进度 中，防止卡死在 END 节点。
+  if (isPlainRecord(event.进度)) {
+    for (const [key, entry] of Object.entries(event.进度)) {
+      const pendingName = isPlainRecord(entry) ? entry.名称 : null;
+      if (pendingName && hasCompletedEvent(event.已完成事件, pendingName)) {
+        delete event.进度[key];
+      }
+    }
+  }
+}
+
 // 同步模型明确写出的合法阶段，事件指针与每线快照互为镜像；不判定节点、不发奖。
 const FOCUSED_PLOT_PHASES = {
-  "梦茧": [
-    "第一幕",
-    "第二幕",
-    "第三幕",
-    "第四幕",
-    "第五幕"
-  ],
-  "五毒圣女·幽月情缘": [
-    "第一幕",
-    "第二幕",
-    "第三幕",
-    "第四幕"
-  ],
-  "万毒祖窟·噬心蛊鸣": [
-    "第一幕",
-    "第二幕",
-    "第三幕",
-    "第四幕",
-    "第五幕"
-  ]
+  "五毒教梦茧": ["第一幕", "第二幕", "第三幕", "第四幕", "第五幕"],
+  "梦茧": ["第一幕", "第二幕", "第三幕", "第四幕", "第五幕"],
+  "五毒圣女幽月情缘": ["第一幕", "第二幕", "第三幕", "第四幕"],
+  "五毒圣女·幽月情缘": ["第一幕", "第二幕", "第三幕", "第四幕"],
+  "万毒祖窟噬心蛊鸣": ["第一幕", "第二幕", "第三幕", "第四幕", "第五幕"],
+  "万毒祖窟·噬心蛊鸣": ["第一幕", "第二幕", "第三幕", "第四幕", "第五幕"]
 };
 function syncFocusedPlotIndex(variables, previousVariables) {
   const data = variables?.stat_data, old = previousVariables?.stat_data;
@@ -1722,18 +1825,30 @@ function syncFocusedPlotIndex(variables, previousVariables) {
   if (!event) return;
   // User selection owns the mode; model updates never unlock pause.
   if (old?.事件?.聚焦模式) event.聚焦模式 = old.事件.聚焦模式;
+  // 先执行一次性事件自动记账（暂停模式不影响独立小事件的自动记账与锁死）。
+  autoBookkeepOneTimeEvents(event, old?.事件);
   if (event.聚焦模式 === "暂停") {
     for (const name of Object.keys(FOCUSED_PLOT_PHASES)) {
       if (old?.历练?.[name]) data.历练[name] = _.cloneDeep(old.历练[name]);
       else if (data.历练) delete data.历练[name];
     }
-    event.已完成事件 = _.cloneDeep(old?.事件?.已完成事件 || event.已完成事件 || []);
+    // Pause freezes registered long plots only. Daily completion must still be saved.
+    const completed = event.已完成事件 || [];
+    event.已完成事件 = mergeCompletedEvents(
+      old?.事件?.已完成事件,
+      completed.filter(name => !Object.hasOwn(FOCUSED_PLOT_PHASES, name)),
+    );
     Object.assign(event, { 标题: "", 阶段: "", 开启: false });
     return;
   }
   for (const [name, allowed] of Object.entries(FOCUSED_PLOT_PHASES)) {
     const task = data.历练?.[name];
     if (!task) continue;
+    // 已完成的长线严禁再次出现在历练中，确保全线严格一次性。
+    if (hasCompletedEvent(event.已完成事件, name)) {
+      delete data.历练[name];
+      continue;
+    }
     const previous = old?.历练?.[name];
     const from = allowed.indexOf(previous?.阶段);
     const to = allowed.indexOf(task.阶段);
@@ -1745,13 +1860,16 @@ function syncFocusedPlotIndex(variables, previousVariables) {
       else delete data.历练[name];
     }
   }
+  if (event.标题 && hasCompletedEvent(event.已完成事件, event.标题)) {
+    Object.assign(event, { 标题: '', 阶段: '', 开启: false });
+  }
   const current = data.历练?.[event.标题];
-  if (current?.类别 === '剧情' && current.本幕进行中 === true && !event.已完成事件?.includes(event.标题)) {
+  if (current?.类别 === '剧情' && current.本幕进行中 === true && !hasCompletedEvent(event.已完成事件, event.标题)) {
     event.阶段 = current.阶段; event.开启 = true; return;
   }
   // The model has explicitly ended or archived the chapter. Do not infer completion from prose or keywords.
   const manualWaiting = event.聚焦模式 === '手动' && current?.类别 === '剧情'
-    && old?.历练?.[event.标题]?.本幕进行中 !== true && !event.已完成事件?.includes(event.标题);
+    && old?.历练?.[event.标题]?.本幕进行中 !== true && !hasCompletedEvent(event.已完成事件, event.标题);
   if (manualWaiting) { event.阶段 = current.阶段; event.开启 = false; return; }
   const endedFocused = Boolean(event.标题 && FOCUSED_PLOT_PHASES[event.标题]);
   if (endedFocused) {
@@ -1760,11 +1878,12 @@ function syncFocusedPlotIndex(variables, previousVariables) {
   }
   if (event.聚焦模式 !== '自动') return;
   const active = Object.keys(FOCUSED_PLOT_PHASES).find(name => {
-    const task = data.历练?.[name], previous = old?.历练?.[name];
-    return task?.类别 === '剧情' && task.本幕进行中 === true && !event.已完成事件?.includes(name)
-      && (!previous?.本幕进行中 || previous.阶段 !== task.阶段);
+    const task = data.历练?.[name];
+    return task?.类别 === '剧情' && task.本幕进行中 === true && !hasCompletedEvent(event.已完成事件, name);
   });
   if (active) Object.assign(event, { 标题: active, 阶段: data.历练[active].阶段, 开启: true });
+  else if (!event.标题 || Object.hasOwn(FOCUSED_PLOT_PHASES, event.标题))
+    Object.assign(event, { 标题: '', 阶段: '', 开启: false });
 }
 
 $(() => {
@@ -1772,5 +1891,8 @@ $(() => {
   eventOn("mag_command_parsed_for_zod", jsonPatchPreprocessor);
   registerMvuSchema(Schema);
   eventOn("mag_variable_update_ended", syncFocusedPlotIndex);
-  console.info("[剧情聚焦索引] 2026-10-31-v8：按幕记录与聚焦释放");
+  if (typeof tavern_events === "object" && tavern_events?.CHAT_CHANGED) {
+    eventOn(tavern_events.CHAT_CHANGED, clearTriggeredDailyEvent);
+  }
+  console.info("[剧情聚焦索引] 2026-11-29-v10：一次性事件自动记账 + 纯汉字南疆长线索引");
 });
