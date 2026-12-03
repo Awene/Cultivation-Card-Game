@@ -19,12 +19,16 @@ globalThis.window={addEventListener(){}};
 const cache=new Map();globalThis.localStorage={getItem:k=>cache.get(k)||null,setItem:(k,v)=>cache.set(k,v),removeItem:k=>cache.delete(k)};
 globalThis.confirm=globalThis.prompt=()=>{throw Error('Native dialogs must not be used');};
 const csv=fs.readFileSync(new URL('../../../Doc/世界书设定相关/凡界剧情.csv',import.meta.url),'utf8');
-let saved,exported,bindCount=0;
+let saved,exported,bindCount=0,saveCount=0,bindReply,exportError;
 globalThis.fetch=async(url,options)=>{
- if(url==='/api/status')return {ok:true,json:async()=>({exportProtocol:'overwrite-csv-v1'})};
- if(url==='/api/bind-export'){bindCount++;return {ok:true,json:async()=>({path:'D:/test/original.csv',token:'test-token'})};}
- if(url==='/api/export'){assert.equal(options.headers['X-Export-Token'],'test-token');exported=options.body;return {ok:true};}
- if(options?.method==='POST'){saved=options.body;return {ok:true};}
+ if(url==='/api/status')return {ok:true,json:async()=>({exportProtocol:'overwrite-csv-v2'})};
+ if(url==='/api/bind-export'){bindCount++;return {ok:true,json:async()=>bindReply??{path:'D:/test/original.csv',token:'test-token'}};}
+ if(url==='/api/export'){
+  assert.equal(options.headers['X-Export-Token'],'test-token');
+  if(exportError)return {ok:false,status:409,text:async()=>exportError};
+  exported=options.body;return {ok:true};
+ }
+ if(options?.method==='POST'){saveCount++;saved=options.body;return {ok:true};}
  return {ok:true,json:async()=>({name:'凡界剧情.csv',csv})};
 };
 await import('./app.mjs');await new Promise(r=>setImmediate(r));
@@ -65,7 +69,7 @@ assert(!buttons('#tree').some(e=>e.textContent.includes('WDZK-01')));
 buttons('#tree').find(e=>e.textContent.includes('凡界故事集')).onclick();
 assert.equal($('#note').value,'整包检查');
 await $('#save').onclick();const parsed=parseCSV(saved);
-assert.equal(new Set(parsed.rows.map(r=>r['剧情编号'])).size,2);
+assert.equal(new Set(parsed.rows.map(r=>r['剧情编号'])).size,new Set(parseCSV(csv).rows.map(r=>r['剧情编号'])).size+1);
 assert(parsed.rows.every(r=>r['剧情集名称']==='凡界故事集'&&r['剧情集批注']==='整包检查'));
 assert.deepEqual(parsed.rows.filter(r=>r['剧情编号']==='FJ-WDZK').map(r=>[r['节点编号'],r['剧情批注']||'']),parseCSV(csv).rows.filter(r=>r['剧情编号']==='FJ-WDZK').map(r=>[r['节点编号'],r['剧情批注']||'']));
 assert.equal(parsed.rows.at(-1)['剧情批注'],'仅第二条剧情');
@@ -73,4 +77,41 @@ await $('#export').onclick();assert.deepEqual(parseCSV(exported),parsed);assert.
 await $('#export').onclick();assert.equal(bindCount,1);
 $('#file').files=[{name:'another.csv',text:async()=>csv}];await $('#file').onchange();
 await $('#export').onclick();assert.equal(bindCount,2);
-console.log('PASS: legacy import, collection editing, add/edit second story, four-level notes, collapse/expand/search restore, all-story save/export.');
+exportError='原文件已被其他程序修改';
+await $('#export').onclick();
+assert.match($('#exportPath').textContent,/导出失败：原文件已被其他程序修改.*已保存/);
+exportError=null;
+bindReply={cancelled:true};
+const beforeCancel=saveCount;
+await $('#export').onclick();
+assert.equal($('#exportPath').textContent,'已取消导出，原 CSV 未覆盖');
+assert.equal(saveCount,beforeCancel);
+assert.equal($('#export').disabled,false);
+bindReply={path:'D:/test/剧情设计.csv',token:'test-token',isWorkFile:true};
+await $('#export').onclick();
+assert.equal(saveCount,beforeCancel);
+assert.match($('#exportPath').textContent,/^已覆盖：D:\/test\/剧情设计.csv/);
+// Small collections create a complete pair and use their own grouping and notes.
+const small=$('#addStory').onclick();$('#dialogValue').value='测试小事件集合';$('#dialogStoryType').value='小事件集合';$('#dialogForm').onsubmit({preventDefault(){}});await small;
+assert.equal(field('事件规模').value,'小事件集合');
+field('世界书路径').value='世界书/事件/凡界/南疆/五毒教/测试.txt';field('世界书路径').input();
+const addShort=buttons('#rowactions').find(e=>e.textContent==='＋ 新增小事件').onclick();
+assert.equal($('#dialogInputLabel').textContent,'小事件编号');
+$('#dialogValue').value='TEST-2';$('#dialogActName').value='药庐问询';$('#dialogForm').onsubmit({preventDefault(){}});await addShort;
+field('触发地点').value='五毒教百草坡';field('触发地点').input();
+field('身份门限').value='五毒教弟子';field('身份门限').input();
+field('境界门限').value='炼气期';field('境界门限').input();
+assert.equal(field('小事件编号').value,'TEST-2');assert.equal(field('小事件名称').value,'药庐问询');assert(!field('幕编号'));
+assert(!buttons('#rowactions').some(e=>e.textContent==='＋ 新增节点'));
+$('#note').value='问询后结束不算接受';$('#note').oninput();
+await $('#save').onclick();const mixed=parseCSV(saved),group=mixed.rows.filter(r=>r['剧情名称']==='测试小事件集合');
+assert.equal(group.length,4);assert(group.every(r=>!r['幕编号']&&!r['幕名称']&&r['世界书路径'].endsWith('/测试.txt')));
+assert.deepEqual(group.filter(r=>r['小事件编号']==='TEST-2').map(r=>r['节点类型']),['开始','结束']);
+assert(group.filter(r=>r['小事件编号']==='TEST-2').every(r=>r['触发地点']==='五毒教百草坡'));
+assert(group.find(r=>r['小事件编号']==='TEST-2'&&r['节点类型']==='开始')['进入条件'].includes('到达：五毒教百草坡'));
+assert(group.find(r=>r['小事件编号']==='TEST-2'&&r['节点类型']==='开始')['进入条件'].includes('身份：五毒教弟子；境界：炼气期'));
+assert(group.filter(r=>r['小事件编号']==='TEST-2').every(r=>r['身份门限']==='五毒教弟子'&&r['境界门限']==='炼气期'));
+assert(group.filter(r=>r['小事件编号']==='TEST-2').every(r=>r['小事件批注']==='问询后结束不算接受'));
+buttons('#overview').find(e=>all(e).some(x=>x.textContent===group.at(-1)['节点编号'])).onclick();
+assert(!buttons('#rowactions').some(e=>['复制节点','删除节点'].includes(e.textContent)));
+console.log('PASS: mixed collection import, long-line editing, short-event pairs, target paths, scoped notes, collapse/search, save/export and binding reset.');

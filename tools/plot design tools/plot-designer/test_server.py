@@ -35,7 +35,7 @@ class ServerTest(unittest.TestCase):
             target=Path(temp)/'original.csv'
             csv='剧情编号,剧情名称,节点编号,节点类型\r\nS,原稿,N,开始\r\n'
             target.write_text(csv,encoding='utf-8-sig')
-            old_picker,old_binding=mod.choose_export_target,mod.EXPORT_BINDING
+            old_picker,old_binding,old_work=mod.choose_export_target,mod.EXPORT_BINDING,mod.WORK
             try:
                 mod.choose_export_target=lambda: ''
                 origin='http://127.0.0.1:8768'
@@ -44,7 +44,9 @@ class ServerTest(unittest.TestCase):
                 self.assertEqual(self.request('/api/bind-export','{}','https://other.example')[0],403)
                 status,data=self.request('/api/bind-export','{}',origin)
                 self.assertEqual(status,200)
-                token=json.loads(data)['token']
+                binding=json.loads(data)
+                self.assertFalse(binding['isWorkFile'])
+                token=binding['token']
                 updated=csv.replace('原稿','修订')
                 self.assertEqual(self.request('/api/export',updated,origin,'bad')[0],409)
                 self.assertEqual(self.request('/api/export','bad',origin,token)[0],400)
@@ -55,8 +57,15 @@ class ServerTest(unittest.TestCase):
                 target.write_text(csv.replace('原稿','外部修改'),encoding='utf-8-sig')
                 self.assertEqual(self.request('/api/export',updated,origin,token)[0],409)
                 self.assertIn('外部修改',target.read_text(encoding='utf-8-sig'))
+                mod.WORK=target
+                status,data=self.request('/api/bind-export','{}',origin)
+                self.assertEqual(status,200)
+                binding=json.loads(data)
+                self.assertTrue(binding['isWorkFile'])
+                self.assertEqual(self.request('/api/export',updated,origin,binding['token'])[0],200)
+                self.assertIn('外部修改',target.with_suffix('.bak.csv').read_text(encoding='utf-8-sig'))
             finally:
-                mod.choose_export_target,mod.EXPORT_BINDING=old_picker,old_binding
+                mod.choose_export_target,mod.EXPORT_BINDING,mod.WORK=old_picker,old_binding,old_work
 
     def test_persistence_and_guards(self):
         with tempfile.TemporaryDirectory(prefix='plot-test-',dir=Path(__file__).parent) as temp:

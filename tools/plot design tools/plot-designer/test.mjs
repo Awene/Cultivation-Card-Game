@@ -22,3 +22,9 @@ const conflict=structuredClone(rows);conflict[1]['剧情名称']='另一名称';
 assert(issues(conflict).some(x=>x.includes('不一致')));
 assert.equal(parseCSV('剧情编号,剧情名称,节点编号,节点类型\r\na,b,c,开始\r\n').rows[0]['节点类型'],'开始');
 console.log(`PASS: source roundtrip (${original.rows.length} nodes), quoted multiline comments, BOM, extra fields, malformed input, duplicate IDs, group conflicts, CRLF.`);
+
+const small=original.rows.filter(r=>r['事件规模']==='小事件集合');
+assert(small.length>=2);
+assert(issues(original.rows.filter(r=>r!==small[0])).some(x=>x.includes('一个开始、一个结束')));
+const badPath=structuredClone(original.rows);badPath.filter(r=>r['剧情编号']===small[0]['剧情编号']).forEach(r=>r['世界书路径']='世界书/../outside.txt');
+assert(issues(badPath).some(x=>x.includes('目标路径')));

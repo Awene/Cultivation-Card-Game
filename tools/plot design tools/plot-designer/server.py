@@ -1,25 +1,40 @@
 """Local story CSV workspace. Python standard library only."""
 from pathlib import Path
-from http.server import HTTPServer, SimpleHTTPRequestHandler
+from http.client import HTTPConnection, HTTPException
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from threading import Thread, Lock
 import argparse, csv, io, json, shutil, webbrowser, hashlib, secrets
 
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT.parents[2] / 'Doc/世界书设定相关/凡界剧情.csv'
 WORK = ROOT / 'data/剧情设计.csv'
 LIMIT = 10 * 1024 * 1024
+EXPORT_PROTOCOL = 'overwrite-csv-v2'
 EXPORT_BINDING = None
+SAVE_LOCK = Lock()
 
 def choose_export_target():
-    import tkinter as tk
-    from tkinter import filedialog
-    root = tk.Tk()
-    root.withdraw()
-    root.attributes('-topmost', True)
     try:
-        return filedialog.askopenfilename(parent=root, title='选择要覆盖的原 CSV（绑定后直接覆盖）',
-                                         filetypes=[('CSV', '*.csv')])
-    finally:
-        root.destroy()
+        import tkinter as tk
+        from tkinter import filedialog
+        root = tk.Tk()
+        root.withdraw()
+        root.wm_attributes('-topmost', 1)
+        root.lift()
+        root.focus_force()
+        try:
+            return filedialog.askopenfilename(
+                parent=root,
+                title='选择要覆盖的原 CSV（绑定后直接覆盖）',
+                initialdir=str(SOURCE.parent.resolve()) if SOURCE.parent.exists() else None,
+                initialfile=SOURCE.name if SOURCE.exists() else None,
+                filetypes=[('CSV', '*.csv')]
+            )
+        finally:
+            root.destroy()
+    except Exception as e:
+        print(f"choose_export_target error: {e}", flush=True)
+        return ''
 
 def validate_csv(text):
     records = list(csv.reader(io.StringIO(text), strict=True))
@@ -28,14 +43,15 @@ def validate_csv(text):
     if any(len(r) != len(records[0]) for r in records[1:]): raise ValueError('记录列数不一致')
 
 def write_csv(target, text):
-    target.parent.mkdir(exist_ok=True)
-    tmp = target.with_suffix('.tmp')
-    try:
-        tmp.write_text('\ufeff' + text, encoding='utf-8', newline='')
-        if target.exists(): shutil.copy2(target, target.with_suffix('.bak.csv'))
-        tmp.replace(target)
-    finally:
-        if tmp.exists(): tmp.unlink()
+    with SAVE_LOCK:
+        target.parent.mkdir(exist_ok=True)
+        tmp = target.with_suffix('.tmp')
+        try:
+            tmp.write_text('\ufeff' + text, encoding='utf-8', newline='')
+            if target.exists(): shutil.copy2(target, target.with_suffix('.bak.csv'))
+            tmp.replace(target)
+        finally:
+            if tmp.exists(): tmp.unlink()
 
 class Handler(SimpleHTTPRequestHandler):
     def end_headers(self):
@@ -57,6 +73,7 @@ class Handler(SimpleHTTPRequestHandler):
         data = body.encode('utf-8')
         self.send_response(status)
         self.send_header('Content-Type', kind)
+        self.send_header('Content-Length', str(len(data)))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.end_headers()
@@ -66,7 +83,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not self.valid_host():
             return self.reply(403, '仅允许本机访问')
         if self.path == '/api/status':
-            return self.reply(200, json.dumps({'exportProtocol': 'overwrite-csv-v1'}), 'application/json')
+            return self.reply(200, json.dumps({'exportProtocol': EXPORT_PROTOCOL}), 'application/json')
         if self.path == '/api/source':
             if not SOURCE.exists(): return self.reply(404, '找不到凡界剧情.csv，请手动导入')
             return self.reply(200, SOURCE.read_text(encoding='utf-8-sig'), 'text/csv; charset=utf-8')
@@ -74,6 +91,13 @@ class Handler(SimpleHTTPRequestHandler):
             target = WORK if WORK.exists() else SOURCE
             if not target.exists(): return self.reply(404, '尚无工作文件或示例，请导入 CSV')
             return self.reply(200, json.dumps({'name': target.name, 'csv': target.read_text(encoding='utf-8-sig')}, ensure_ascii=False), 'application/json; charset=utf-8')
+        if self.path == '/api/export-targets':
+            targets = []
+            if SOURCE.exists():
+                targets.append({'name': '设定源表 (推荐覆盖)', 'path': str(SOURCE.resolve()), 'rel': 'Doc/世界书设定相关/凡界剧情.csv', 'isDefault': True})
+            if WORK.exists():
+                targets.append({'name': '工坊工作文件', 'path': str(WORK.resolve()), 'rel': 'tools/.../data/剧情设计.csv', 'isWork': True})
+            return self.reply(200, json.dumps(targets, ensure_ascii=False), 'application/json; charset=utf-8')
         # Only serve UI assets, not work files, backups, source, or arbitrary paths.
         if self.path.split('?')[0] not in ('/', '/index.html', '/app.mjs', '/core.mjs', '/style.css'):
             return self.reply(404, '未找到')
@@ -88,15 +112,33 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == '/api/bind-export':
             if not origin: return self.reply(403, '请从工具页面绑定原文件')
             try:
-                selected = choose_export_target()
-                if not selected: return self.reply(200, json.dumps({'cancelled': True}), 'application/json')
-                target = Path(selected).resolve()
+                target_str = None
+                size = int(self.headers.get('Content-Length', '0'))
+                if size > 0:
+                    raw_body = self.rfile.read(size).decode('utf-8')
+                    try:
+                        req_data = json.loads(raw_body)
+                        if isinstance(req_data, dict) and req_data.get('path'):
+                            target_str = req_data['path']
+                    except Exception:
+                        pass
+                if target_str:
+                    target = Path(target_str).resolve()
+                    if not target.is_absolute():
+                        target = (ROOT.parents[2] / target_str).resolve()
+                else:
+                    selected = choose_export_target()
+                    if not selected: return self.reply(200, json.dumps({'cancelled': True}), 'application/json')
+                    target = Path(selected).resolve()
                 if target.suffix.lower() != '.csv': raise ValueError('请选择 CSV 文件')
+                if not target.exists(): raise ValueError(f'目标文件不存在：{target}')
                 raw = target.read_bytes()
                 if len(raw) > LIMIT: raise ValueError('文件超过 10 MB')
                 validate_csv(raw.decode('utf-8-sig'))
                 EXPORT_BINDING = {'path': target, 'token': secrets.token_urlsafe(32), 'digest': hashlib.sha256(raw).hexdigest()}
-                return self.reply(200, json.dumps({'path': str(target), 'token': EXPORT_BINDING['token']}, ensure_ascii=False), 'application/json; charset=utf-8')
+                return self.reply(200, json.dumps({
+                    'path': str(target), 'token': EXPORT_BINDING['token'], 'isWorkFile': target == WORK.resolve(),
+                }, ensure_ascii=False), 'application/json; charset=utf-8')
             except Exception as e:
                 return self.reply(400, '绑定失败：' + str(e))
         if not self.headers.get('Content-Type', '').startswith('text/csv'): return self.reply(415, '需要 CSV 内容')
@@ -122,20 +164,42 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError as e:
             return self.reply(500, '文件保存失败：' + str(e))
 
+def check_startup(port, open_browser):
+    connection = HTTPConnection('127.0.0.1', port, timeout=3)
+    try:
+        connection.request('GET', '/api/status')
+        response = connection.getresponse()
+        if response.status != 200 or json.loads(response.read()).get('exportProtocol') != EXPORT_PROTOCOL:
+            raise ValueError('unexpected response from /api/status')
+        connection.request('GET', '/')
+        response = connection.getresponse()
+        if response.status != 200 or '剧情工坊'.encode('utf-8') not in response.read():
+            raise ValueError('editor page did not load')
+    except (OSError, HTTPException, ValueError) as error:
+        print(f'Local HTTP check FAILED: {error}', flush=True)
+        print('The listener is still running. This environment could not verify access to it.', flush=True)
+        return
+    finally:
+        connection.close()
+    print('Local HTTP check OK: status endpoint and editor page responded.', flush=True)
+    if open_browser:
+        webbrowser.open(f'http://127.0.0.1:{port}/')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=8768)
     parser.add_argument('--open', action='store_true')
     args = parser.parse_args()
     try:
-        server = HTTPServer(('127.0.0.1', args.port), Handler)
-    except OSError:
-        print(f'Port {args.port} is occupied. Close the previous window or use --port to choose another port.')
+        server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
+    except OSError as error:
+        print(f'Could not listen on 127.0.0.1:{args.port}: {error}', flush=True)
         raise SystemExit(1)
-    # Single request thread serializes saves and keeps the backup predictable.
-    print(f'Plot designer: http://127.0.0.1:{args.port}/', flush=True)
+    # Threading server handles concurrent browser requests; SAVE_LOCK serializes file writes.
+    print(f'Plot designer: http://127.0.0.1:{server.server_port}/', flush=True)
     print('Ctrl+C to stop. Work saves go to data/. Export overwrites only the CSV selected by the author.', flush=True)
-    if args.open: webbrowser.open(f'http://127.0.0.1:{args.port}/')
+    Thread(target=check_startup, args=(server.server_port, args.open), daemon=True).start()
     try: server.serve_forever()
     except KeyboardInterrupt: pass
     finally: server.server_close()
