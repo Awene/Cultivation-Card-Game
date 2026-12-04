@@ -1,4 +1,4 @@
-@@if getMessageVar('stat_data.地点.世界') !== '地球' || getLocalVar('本格地球设定') !== '无灵气'
+@@if getMessageVar('stat_data.地点.世界') !== '地球' || !['传统地球', '无灵气'].includes(getLocalVar('本格地球设定'))
 <plot_inspiration type="城镇">
 【坊市商贸】：参加拍卖会；逛路边摊；浏览当地特色商品；进入幻境隐蔽中的黑市，买卖违禁品；赌场/斗兽场的赌博
 【红尘风月】：游览青楼/风月场所，体验歌舞/侍奉/幻境/双修；进入幻境隐蔽中的贵客区域，体验特殊玩法

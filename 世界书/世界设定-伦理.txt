@@ -1,6 +1,6 @@
 <%_ {
 const 地球 = getMessageVar('stat_data.地点.世界') === '地球';
-const 本土不知灵气 = 地球 && getLocalVar('本格地球设定') === '无灵气';
+const 本土不知灵气 = 地球 && ['传统地球', '无灵气'].includes(getLocalVar('本格地球设定'));
 _%>
 <ethnic>
 <%_ if (地球 && !本土不知灵气) { _%>

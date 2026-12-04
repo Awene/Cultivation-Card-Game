@@ -1,4 +1,4 @@
-@@if getMessageVar('stat_data.地点.世界') !== '地球' || getLocalVar('本格地球设定') !== '无灵气'
+@@if getMessageVar('stat_data.地点.世界') !== '地球' || !['传统地球', '无灵气'].includes(getLocalVar('本格地球设定'))
 <plot_inspiration type="秘境">
 【草木灵植】：发现奇树/灵藤/异花/仙果/仙草；研究外观/生长环境/习性/气味/药力/成分；
 【矿脉灵石】：发现矿脉/灵石/晶体；鉴定矿脉走向/成因/材质/纯度/数量

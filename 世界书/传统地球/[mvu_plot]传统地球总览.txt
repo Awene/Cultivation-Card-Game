@@ -1,0 +1,4 @@
+@@if ['传统地球', '无灵气'].includes(getLocalVar('本格地球设定')) && (getMessageVar('stat_data.地点.世界') === '地球' || getChatMessages(-3).some(m => m.includes('地球')))
+<region_information region="地球">
+地球与凡界素无往来，纪年用修仙历。天地间有灵气，世人尚不知其存在，草木禽兽亦未成精化形。有灵根的本土凡人经修仙者点拨，方能入门修行。
+</region_information>

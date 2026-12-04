@@ -143,15 +143,17 @@ for(const [label,schema] of [['卡内',card],['前端',frontModule.exports.Schem
   ok(progress.事件.进度.地球名胜['龙门·回澜石窟']==='完成救援，阵件已移交',label+'探索记录持久化');
 }
 // 同一地点与关键词分别在两种聊天设定下生成。包括关系表已有旧人物的情况。
-const quiet = '无灵气';
-const quietEntry = config.条目.find(e=>e.名称==='[mvu_plot]地域-无灵气地球');
+const quiet = '传统地球';
+const quietEntry = config.条目.find(e=>e.名称==='[mvu_plot]地域-传统地球');
 const lore = e => read(e.文件.replaceAll('\\','/')+'.txt');
 const refs = {'stat_data.关系列表':{梁知衡:{好感度:90}}};
 const mentions = ['地球，北京修科大，梁知衡'];
 const newIntro = render(lore(quietEntry),refs,mentions,quiet);
-ok(newIntro.includes('点拨') && newIntro.includes('素无往来') && newIntro.includes('修仙历'),'无灵气总览');
-ok(render(lore(quietEntry),{},[],undefined)==='' && render(lore(quietEntry),{},[],'灵气复苏')==='','复苏模式隐藏新总览');
-for (const e of entries) ok(render(lore(e),refs,mentions,quiet)==='',e.名称+'无灵气档完全排除');
+ok(newIntro.includes('点拨') && newIntro.includes('素无往来') && newIntro.includes('修仙历'),'传统地球总览');
+ok(render(lore(quietEntry),{},[],undefined)==='' && render(lore(quietEntry),{},[],'灵气复苏地球')==='','复苏模式隐藏新总览');
+for (const e of entries) ok(render(lore(e),refs,mentions,quiet)==='',e.名称+'传统地球档完全排除');
+ok(render(lore(quietEntry),refs,mentions,'无灵气')===newIntro,'旧聊天值仍选中传统地球');
+for(const e of entries) ok(render(lore(e),refs,mentions,'无灵气')==='',e.名称+'旧聊天排除复苏条目');
 const away={'stat_data.地点.世界':'凡界'};
 ok(render(lore(quietEntry),away,[],quiet)==='' && render(lore(quietEntry),away,mentions,quiet).includes('素无往来'),'外界只在涉及地球时读取');
 for(const d of ['7026-01-01','7028-01-01','7030-01-01','7050-01-01']){
@@ -165,13 +167,13 @@ const sharedRules=fs.readdirSync('世界书').filter(name=>name.endsWith('规则
 for(const file of [...sharedRules,'世界设定-灵根与体质.txt']){
   const src=read('世界书/'+file);
   for(const actor of [mortal,disciple]){
-    const old=render(src,actor,[],'灵气复苏',fixedMath);
+    const old=render(src,actor,[],'灵气复苏地球',fixedMath);
     ok(old.trim() && old===render(src,actor,[],quiet,fixedMath),file+' 两版地球逐字一致 '+actor['stat_data.修炼进度.境界']);
   }
 }
 const initiation='地球本土凡人经修仙者点拨';
 ok(render(cultivation,mortal,[],quiet).includes(initiation),'本土凡人打坐需先受点拨');
-ok(!render(cultivation,mortal,[],'灵气复苏').includes(initiation),'复苏地球沿用原入门条件');
+ok(!render(cultivation,mortal,[],'灵气复苏地球').includes(initiation),'复苏地球沿用原入门条件');
 ok(render(cultivation,{...mortal,...away},[],quiet)===render(cultivation,{...mortal,...away}),'凡界凡人的修炼不受地球选择影响');
 const talentVars={...mortal,'stat_data.灵根.品阶':'单灵根','stat_data.灵根':{品阶:'单灵根'}};
 for(const file of ['世界层级','世界设定-世界观','世界设定-修为境界','世界设定-经济系统','世界设定-伦理']){
@@ -181,12 +183,12 @@ for(const file of ['世界层级','世界设定-世界观','世界设定-修为�
 const realms=read('世界书/世界设定-修为境界.txt');
 const mortalWithoutRoots={...mortal,'stat_data.灵根':{品阶:'无灵根'}};
 const quietRealms=render(realms,mortalWithoutRoots,[],quiet);
-const revivedRealms=render(realms,mortalWithoutRoots,[],'灵气复苏');
-ok(quietRealms.includes('接续灵根:') && quietRealms.includes('自身灵根不变') && quietRealms.includes('天机屏蔽'),'无灵气地球保留灵根与境界神通');
+const revivedRealms=render(realms,mortalWithoutRoots,[],'灵气复苏地球');
+ok(quietRealms.includes('接续灵根:') && quietRealms.includes('自身灵根不变') && quietRealms.includes('天机屏蔽'),'传统地球保留灵根与境界神通');
 ok(revivedRealms.includes('地球修行社会:') && !quietRealms.includes('地球修行社会:') && revivedRealms.split('地球修行社会:')[0]===quietRealms.split('</realm_power_level>')[0],'境界设定只区分修行社会');
 const economy=read('世界书/世界设定-经济系统.txt');
 const prices=out=>out.slice(out.indexOf('# 物品定价公式'),out.indexOf('按当地货币与市场定价。'));
-const quietTrade=render(economy,{},[],quiet), revivedTrade=render(economy,{},[],'灵气复苏');
+const quietTrade=render(economy,{},[],quiet), revivedTrade=render(economy,{},[],'灵气复苏地球');
 ok(quietTrade.includes('标准基准价') && prices(quietTrade)===prices(revivedTrade),'两版地球的修行物品估价一致');
 ok(revivedTrade.includes('美元兑换') && !quietTrade.includes('美元兑换'),'只有复苏地球有公开灵石汇率');
 const updates=read('世界书/变量/[mvu_update]变量更新规则.yaml');

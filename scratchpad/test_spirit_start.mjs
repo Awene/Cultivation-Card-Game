@@ -20,7 +20,7 @@ const c=load(path.join(dir,'config/index.ts')), exp=load(path.join(dir,'export.t
 const d=c.LOCATION_WORLDS.find(w=>w.name==='灵界');
 assert.equal(d.regions.length,7);
 assert.equal(new Set(c.locations.map(l=>l.id)).size,c.locations.length);
-const sel={difficultyId:c.difficulties[0].id,种族:'人族',种族细分:'',种族可化形:true,root:c.emptyRootChoice(),physique:c.emptyPhysiqueChoice(),性别:'男',元阳元阴:true,门派归属:'',itemIds:[],customItems:[],storyId:'story-dadao',customStory:null,道号:'测试',变量更新模式:'额外API'};
+const sel={difficultyId:c.difficulties[0].id,种族:'人族',种族细分:'',种族可化形:true,root:{...c.emptyRootChoice(),elements:['水']},physique:c.emptyPhysiqueChoice(),性别:'男',元阳元阴:true,门派归属:'',itemIds:[],customItems:[],storyId:'story-dadao',customStory:null,道号:'测试',变量更新模式:'额外API'};
 let count=0;
 for(const loc of c.locations.filter(l=>l.世界==='灵界')){
  const s={...sel,locationId:loc.id};
@@ -28,7 +28,7 @@ for(const loc of c.locations.filter(l=>l.世界==='灵界')){
  const data=exp.buildInitialStatData(s);
  assert.equal(data.地点.世界,'灵界');assert.equal(data.地点.地域,loc.地域);assert.equal(data.地点.具体地点,loc.具体地点);
  assert(exp.generateAIPrompt(s).includes('并非从凡界飞升'));
- const restricted=c.stories.find(s=>s.id==='story-tianxuan-zayou');
+ const restricted=c.stories.find(s=>s.id==='story-liuli-shennong');
  assert.equal(c.isStoryAvailable(restricted,s),false);
  assert.throws(()=>exp.buildInitialStatData({...s,storyId:restricted.id}),/剧本不符/);
  count++;

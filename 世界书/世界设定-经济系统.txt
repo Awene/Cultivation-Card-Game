@@ -174,7 +174,7 @@ const 冥界版本 = `<economic_system world="冥界">
      - 难度乘数: 跑腿寻物=1.0 | 猎杀妖兽=3.0 | 极度危险/死士任务=10.0
 </economic_system>`;
 
-const 修行市场公开 = world === '地球' && getLocalVar('本格地球设定') !== '无灵气';
+const 修行市场公开 = world === '地球' && !['传统地球', '无灵气'].includes(getLocalVar('本格地球设定'));
 const 地球版本 = `<economic_system world="地球">
 ${修行市场公开 ? `# 核心设定与背景
   1. 计价单位: 修行物品以【下品灵石】为基准，简称为"灵石"；日常使用各国货币，灵石跨国大宗交易以美元计价。

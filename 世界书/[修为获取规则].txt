@@ -6,7 +6,7 @@ _%>
 <rule name="修为获取规则">
 # 凡人修炼
   触发：<user>明确尝试打坐、修炼或感应灵气
-<%_ if (getMessageVar('stat_data.地点.世界') === '地球' && getLocalVar('本格地球设定') === '无灵气') { _%>
+<%_ if (getMessageVar('stat_data.地点.世界') === '地球' && ['传统地球', '无灵气'].includes(getLocalVar('本格地球设定'))) { _%>
   入门：地球本土凡人经修仙者点拨后，打坐才计修为。
 <%_ } _%>
   结算：

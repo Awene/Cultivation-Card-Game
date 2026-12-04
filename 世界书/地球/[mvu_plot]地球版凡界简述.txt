@@ -1,4 +1,4 @@
-@@if getLocalVar('本格地球设定') !== '无灵气'
+@@if !['传统地球', '无灵气'].includes(getLocalVar('本格地球设定'))
 <%_ { _%>
 <%_
 let outputText = '';

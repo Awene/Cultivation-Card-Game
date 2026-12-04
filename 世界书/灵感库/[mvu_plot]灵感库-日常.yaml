@@ -1,4 +1,4 @@
-@@if getMessageVar('stat_data.地点.世界') !== '地球' || getLocalVar('本格地球设定') !== '无灵气'
+@@if getMessageVar('stat_data.地点.世界') !== '地球' || !['传统地球', '无灵气'].includes(getLocalVar('本格地球设定'))
 <plot_inspiration type="日常">
 【情缘相伴】：道侣前来陪伴/邀约出游；温馨有趣的亲密互动(赠礼、喂食、抚摸、调情、聊八卦等)
 【灵宠趣常】：投喂灵兽并观察反应；得知某种逗趣的习性；处理灵宠惹出的无害小麻烦
