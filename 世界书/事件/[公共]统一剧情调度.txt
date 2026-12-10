@@ -1,11 +1,13 @@
 <%_
 const plotRuntime = (()=>{const modules=[function(module,exports){"use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.always = exports.identity = exports.place = exports.rank = exports.realm = void 0;
+exports.rankAtLeast = exports.worldIn = exports.raceOf = exports.favorOf = exports.branchOf = exports.hasOpening = exports.hasLoc = exports.regionOrPlace = exports.chapter = exports.always = exports.identity = exports.place = exports.rank = exports.realm = exports.regionOf = exports.world = void 0;
 exports.dispatchPlots = dispatchPlots;
 exports.validatePlotRegistry = validatePlotRegistry;
 const world = ({ data }) => String(data.地点?.世界 || '凡界').trim();
+exports.world = world;
 const regionOf = ({ data }) => String(data.地点?.地域 || '').trim();
+exports.regionOf = regionOf;
 const realm = ({ data }) => String(data.修炼进度?.境界 || '').replace('练气', '炼气');
 exports.realm = realm;
 const rank = (ctx) => Math.max(0, ['凡人', '炼气', '筑基', '金丹', '元婴', '化神', '返虚', '合体', '大乘', '渡劫'].findIndex(n => (0, exports.realm)(ctx).includes(n)));
@@ -16,6 +18,39 @@ const identity = ({ data }) => [].concat(data.身份 || []).join(' ');
 exports.identity = identity;
 const always = () => true;
 exports.always = always;
+const chapter = (name, condition, gate = exports.always) => ({ name, condition, gate });
+exports.chapter = chapter;
+const regionOrPlace = (ctx) => (0, exports.regionOf)(ctx) + (0, exports.place)(ctx);
+exports.regionOrPlace = regionOrPlace;
+const hasLoc = (ctx, re) => re.test((0, exports.regionOrPlace)(ctx));
+exports.hasLoc = hasLoc;
+const hasOpening = (ctx, storyId, flags = []) => ctx.data.__custom_start__?.story === storyId || [].concat(ctx.data.__custom_start__?.flags || []).some(f => flags.includes(f));
+exports.hasOpening = hasOpening;
+const branchOf = (ctx, plotName, aliases = []) => {
+    for (const k of [plotName, ...aliases]) {
+        const b = ctx.data.历练?.[k]?.分支;
+        if (b)
+            return String(b);
+    }
+    return '';
+};
+exports.branchOf = branchOf;
+const favorOf = (ctx, ...names) => {
+    const rel = ctx.data.关系列表 || {};
+    for (const n of names) {
+        const r = rel[n];
+        if (r)
+            return Number(r.好感度 ?? r.好感 ?? 0);
+    }
+    return 0;
+};
+exports.favorOf = favorOf;
+const raceOf = ({ data }) => typeof data.种族 === 'string' ? data.种族 : String(data.种族?.主种族 || data.种族?.名称 || '');
+exports.raceOf = raceOf;
+const worldIn = (ctx, ...worlds) => worlds.includes((0, exports.world)(ctx));
+exports.worldIn = worldIn;
+const rankAtLeast = (ctx, minRank, lateOnly = false) => lateOnly ? (0, exports.rank)(ctx) > minRank || ((0, exports.rank)(ctx) === minRank && /后|圆满|巅峰/.test((0, exports.realm)(ctx))) : (0, exports.rank)(ctx) >= minRank;
+exports.rankAtLeast = rankAtLeast;
 function dispatchPlots(data, _action, plots, _daily = [], entries) {
     const diagnostics = [];
     const result = [];
@@ -28,7 +63,7 @@ function dispatchPlots(data, _action, plots, _daily = [], entries) {
         if (issues.some(x => x.includes('[' + def.name + ']')))
             continue;
         try {
-            if (def.world && world(ctx) !== def.world)
+            if (def.world && (0, exports.world)(ctx) !== def.world)
                 continue;
             if (event.已完成事件?.includes(def.name) || def.completedAliases?.some(n => event.已完成事件?.includes(n)))
                 continue;
@@ -43,7 +78,7 @@ function dispatchPlots(data, _action, plots, _daily = [], entries) {
                 continue;
             }
             const active = task?.本幕进行中 === true;
-            if (!active && def.regionName && !regionOf(ctx).includes(def.regionName))
+            if (!active && def.regionName && !(0, exports.regionOf)(ctx).includes(def.regionName))
                 continue;
             if (!task && !def.region(ctx))
                 continue;
@@ -83,9 +118,28 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.registeredDaily = exports.registeredPlots = void 0;
 exports.resolvePlotFocus = resolvePlotFocus;
 const core_1 = load(0);
-const nanjiang_1 = load(2);
-exports.registeredPlots = [...nanjiang_1.nanjiangPlots];
-exports.registeredDaily = [...nanjiang_1.nanjiangDaily];
+const common_1 = load(2);
+const nanjiang_1 = load(3);
+const dongtu_1 = load(4);
+const zhongyuan_1 = load(5);
+const beijing_1 = load(6);
+const xiyu_1 = load(7);
+exports.registeredPlots = [
+    ...common_1.commonPlots,
+    ...nanjiang_1.nanjiangPlots,
+    ...dongtu_1.dongtuPlots,
+    ...zhongyuan_1.zhongyuanPlots,
+    ...beijing_1.beijingPlots,
+    ...xiyu_1.xiyuPlots,
+];
+exports.registeredDaily = [
+    ...common_1.commonDaily,
+    ...nanjiang_1.nanjiangDaily,
+    ...dongtu_1.dongtuDaily,
+    ...zhongyuan_1.zhongyuanDaily,
+    ...beijing_1.beijingDaily,
+    ...xiyu_1.xiyuDaily,
+];
 function resolvePlotFocus(data, action = '') {
     return (0, core_1.dispatchPlots)(data, action, exports.registeredPlots, exports.registeredDaily).title;
 }
@@ -93,7 +147,147 @@ function resolvePlotFocus(data, action = '') {
 },
 function(module,exports){"use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.nanjiangDaily = exports.nanjiangPlots = exports.ancestorPlot = exports.saintPlot = exports.dreamPlot = exports.availableRegion = exports.inside = void 0;
+exports.commonDaily = exports.commonPlots = exports.xzycPlot = exports.ssxhPlot = exports.fbcxPlot = exports.dfyzPlot = exports.szcxPlot = exports.wdzsPlot = exports.kdctPlot = exports.jhytPlot = exports.xgjyPlot = exports.hccbPlot = void 0;
+const core_1 = load(0);
+const triWorld = (storyId) => (ctx) => (0, core_1.worldIn)(ctx, '凡界', '灵界', '冥界') && (0, core_1.hasOpening)(ctx, storyId);
+const duoWorld = (storyId) => (ctx) => (0, core_1.worldIn)(ctx, '凡界', '灵界') && (0, core_1.hasOpening)(ctx, storyId);
+exports.hccbPlot = {
+    name: '尘世一隅红尘辞别',
+    entry: '[事件]开局-凡人-红尘辞别',
+    order: 100,
+    region: triWorld('story-fan-renjian'),
+    authorized: triWorld('story-fan-renjian'),
+    completedAliases: ['尘世一隅·红尘辞别'],
+    chapters: [(0, core_1.chapter)('第一幕', '尘世一隅专属开局授权（凡界／灵界／冥界）')],
+};
+exports.xgjyPlot = {
+    name: '续根机缘断骨重生',
+    entry: '[事件]开局-凡人-续根机缘',
+    order: 101,
+    region: triWorld('story-fan-zhigen'),
+    authorized: triWorld('story-fan-zhigen'),
+    completedAliases: ['续根机缘·断骨重生'],
+    chapters: [(0, core_1.chapter)('第一幕', '续根机缘专属开局授权（凡界／灵界／冥界）')],
+};
+exports.jhytPlot = {
+    name: '劫后余途暗夜密信',
+    entry: '[事件]开局-散修-劫后余途',
+    order: 102,
+    region: triWorld('story-fuchou'),
+    authorized: triWorld('story-fuchou'),
+    completedAliases: ['劫后余途·暗夜密信'],
+    chapters: [(0, core_1.chapter)('第一幕', '劫后余途专属开局授权（凡界／灵界／冥界）')],
+};
+exports.kdctPlot = {
+    name: '萍水仙缘客店残图',
+    entry: '[事件]开局-散修-客店残图',
+    order: 103,
+    region: triWorld('story-yinyu'),
+    authorized: triWorld('story-yinyu'),
+    completedAliases: ['萍水仙缘·客店残图'],
+    chapters: [(0, core_1.chapter)('第一幕', '萍水仙缘专属开局授权（凡界／灵界／冥界）')],
+};
+exports.wdzsPlot = {
+    name: '问道之始别院试环',
+    entry: '[事件]开局-散修-问道之始',
+    order: 104,
+    region: triWorld('story-zayou'),
+    authorized: triWorld('story-zayou'),
+    completedAliases: ['问道之始·别院试环'],
+    chapters: [(0, core_1.chapter)('第一幕', '问道之始专属开局授权（凡界／灵界／冥界）')],
+};
+exports.szcxPlot = {
+    name: '血池魔剑煞中初醒',
+    entry: '[事件]开局-魔剑-煞中初醒',
+    order: 105,
+    region: duoWorld('story-bloodpool-demon-sword'),
+    authorized: duoWorld('story-bloodpool-demon-sword'),
+    completedAliases: ['血池魔剑·煞中初醒', '血池魔剑·剑魔出山'],
+    chapters: [
+        (0, core_1.chapter)('第一幕', '血池魔剑专属开局授权（凡界／灵界）'),
+        (0, core_1.chapter)('第二幕', '筑基及以上，静修大地点，血池魔剑专属开局授权', ctx => (0, core_1.rank)(ctx) >= 2),
+        (0, core_1.chapter)('第三幕', '金丹及以上，已选魔道或剑仙分支', ctx => (0, core_1.rank)(ctx) >= 3 &&
+            ['魔道', '剑仙', '接受剑煞', '坚守剑心'].includes((0, core_1.branchOf)(ctx, '血池魔剑煞中初醒', ['血池魔剑·煞中初醒', '血池魔剑·剑魔出山']))),
+    ],
+};
+exports.dfyzPlot = {
+    name: '洞府遗珍滴血认主',
+    entry: '[事件]开局-散修-洞府遗珍',
+    order: 106,
+    region: duoWorld('story-wanderer-cave-relic'),
+    authorized: duoWorld('story-wanderer-cave-relic'),
+    completedAliases: ['洞府遗珍·滴血认主', '洞府遗珍·传道圣器', '洞府遗珍·绝世遁宝'],
+    chapters: [
+        (0, core_1.chapter)('第一幕', '洞府遗珍专属开局授权（凡界／灵界）'),
+        (0, core_1.chapter)('第二幕', '筑基及以上，洞府或历练大地点，洞府遗珍专属开局授权', ctx => (0, core_1.rank)(ctx) >= 2),
+        (0, core_1.chapter)('第三幕', '金丹及以上，洞府大地点，洞府遗珍专属开局授权', ctx => (0, core_1.rank)(ctx) >= 3),
+        (0, core_1.chapter)('第四幕', '元婴及以上，已选得遇良材或引雷诛贪分支', ctx => (0, core_1.rank)(ctx) >= 4 &&
+            ['得遇良材', '引雷诛贪'].includes((0, core_1.branchOf)(ctx, '洞府遗珍滴血认主', ['洞府遗珍·滴血认主', '洞府遗珍·传道圣器', '洞府遗珍·绝世遁宝']))),
+    ],
+};
+exports.fbcxPlot = {
+    name: '精血养灵法宝初醒',
+    entry: '[事件]开局-散修-法宝初醒',
+    order: 107,
+    region: duoWorld('story-wanderer-artifact-spirit'),
+    authorized: duoWorld('story-wanderer-artifact-spirit'),
+    completedAliases: ['精血养灵·法宝初醒', '法宝初醒·化形灵尊', '法宝初醒·绝世凶宝'],
+    chapters: [
+        (0, core_1.chapter)('第一幕', '精血养灵专属开局授权（凡界／灵界）'),
+        (0, core_1.chapter)('第二幕', '筑基及以上，山林或历练大地点，精血养灵专属开局授权', ctx => (0, core_1.rank)(ctx) >= 2),
+        (0, core_1.chapter)('第三幕', '金丹及以上，荒山或洞府大地点，精血养灵专属开局授权', ctx => (0, core_1.rank)(ctx) >= 3),
+        (0, core_1.chapter)('第四幕', '元婴及以上，已选人器归一或噬血自立分支', ctx => (0, core_1.rank)(ctx) >= 4 &&
+            ['人器归一', '噬血自立'].includes((0, core_1.branchOf)(ctx, '精血养灵法宝初醒', ['精血养灵·法宝初醒', '法宝初醒·化形灵尊', '法宝初醒·绝世凶宝']))),
+    ],
+};
+exports.ssxhPlot = {
+    name: '日月凝灵守兽相候',
+    entry: '[事件]开局-散修-守兽相候',
+    order: 108,
+    region: duoWorld('story-wanderer-spirit-plant'),
+    authorized: duoWorld('story-wanderer-spirit-plant'),
+    completedAliases: ['日月凝灵·守兽相候', '日月凝灵·幽谷仙侣', '日月凝灵·大千游仙'],
+    chapters: [
+        (0, core_1.chapter)('第一幕', '日月凝灵专属开局授权（凡界／灵界）'),
+        (0, core_1.chapter)('第二幕', '筑基及以上，秘境幽谷或山林大地点，日月凝灵专属开局授权', ctx => (0, core_1.rank)(ctx) >= 2),
+        (0, core_1.chapter)('第三幕', '金丹及以上，秘境幽谷大地点，日月凝灵专属开局授权', ctx => (0, core_1.rank)(ctx) >= 3),
+        (0, core_1.chapter)('第四幕', '元婴及以上，已选幽谷结庐或踏足红尘分支', ctx => (0, core_1.rank)(ctx) >= 4 &&
+            ['幽谷结庐', '踏足红尘'].includes((0, core_1.branchOf)(ctx, '日月凝灵守兽相候', ['日月凝灵·守兽相候', '日月凝灵·幽谷仙侣', '日月凝灵·大千游仙']))),
+    ],
+};
+exports.xzycPlot = {
+    name: '灵山初醒仙子诱宠',
+    entry: '[事件]开局-散修-仙子诱宠',
+    order: 109,
+    region: duoWorld('story-wanderer-wild-beast'),
+    authorized: duoWorld('story-wanderer-wild-beast'),
+    completedAliases: ['灵山初醒·仙子诱宠', '仙子诱宠·护山瑞兽', '仙子诱宠·独行大妖'],
+    chapters: [
+        (0, core_1.chapter)('第一幕', '灵山初醒专属开局授权（凡界／灵界）'),
+        (0, core_1.chapter)('第二幕', '筑基及以上，灵山或野外山林大地点，灵山初醒专属开局授权', ctx => (0, core_1.rank)(ctx) >= 2),
+        (0, core_1.chapter)('第三幕', '金丹及以上，灵山山谷大地点，灵山初醒专属开局授权', ctx => (0, core_1.rank)(ctx) >= 3),
+        (0, core_1.chapter)('第四幕', '元婴及以上，已选结缘入山或啸傲莽荒分支', ctx => (0, core_1.rank)(ctx) >= 4 &&
+            ['结缘入山', '啸傲莽荒'].includes((0, core_1.branchOf)(ctx, '灵山初醒仙子诱宠', ['灵山初醒·仙子诱宠', '仙子诱宠·护山瑞兽', '仙子诱宠·独行大妖']))),
+    ],
+};
+exports.commonPlots = [
+    exports.hccbPlot,
+    exports.xgjyPlot,
+    exports.jhytPlot,
+    exports.kdctPlot,
+    exports.wdzsPlot,
+    exports.szcxPlot,
+    exports.dfyzPlot,
+    exports.fbcxPlot,
+    exports.ssxhPlot,
+    exports.xzycPlot,
+];
+exports.commonDaily = [];
+
+},
+function(module,exports){"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.nanjiangDaily = exports.nanjiangPlots = exports.njNwzPlot = exports.qxzBcPlot = exports.wymLfPlot = exports.ymfJyPlot = exports.njXhgcPlot = exports.njCygdPlot = exports.njWyazPlot = exports.njWltyPlot = exports.ancestorPlot = exports.saintPlot = exports.dreamPlot = exports.availableRegion = exports.inside = void 0;
 const core_1 = load(0);
 const inside = ({ data }) => /五毒|雨瘴林|神木殿|百草瘴|百毒瘴|万毒窟|炼蛊池|五圣秘浴|百草坡|天蜈|灵蛇|魔蝎|圣蟾|鬼蛛/.test(String(data.地点?.地域 || '') + String(data.地点?.具体地点 || ''));
 exports.inside = inside;
@@ -113,7 +307,7 @@ exports.dreamPlot = {
     ],
 };
 exports.saintPlot = {
-    name: '五毒圣女幽月情缘', entry: '[事件]五毒教-圣女', order: 20, world: '凡界', region: exports.availableRegion, completedAliases: ['五毒教圣女', '五毒圣女·幽月情缘'],
+    name: '五毒圣女幽月情缘', entry: '[事件]五毒教-圣女', order: 20, world: '凡界', regionName: '南疆', region: exports.availableRegion, completedAliases: ['五毒教圣女', '五毒圣女·幽月情缘'],
     chapters: [
         chapter('第一幕', '筑基及以上，五毒教内', ctx => (0, core_1.rank)(ctx) >= 2 && (0, exports.inside)(ctx)),
         chapter('第二幕', '金丹及以上，好感至少50', ctx => (0, core_1.rank)(ctx) >= 3 && favor(ctx) >= 50),
@@ -128,15 +322,743 @@ exports.ancestorPlot = {
         chapter('第一幕', '祖窟专属开局授权'),
         chapter('第二幕', '筑基及以上，祖窟专属开局授权', ctx => (0, core_1.rank)(ctx) >= 2),
         chapter('第三幕', '金丹及以上，宗门高阶身份，祖窟专属开局授权', ctx => (0, core_1.rank)(ctx) >= 3 && /长老|护法|掌门|教主|供奉/.test((0, core_1.identity)(ctx))),
-        chapter('第四幕', '元婴及以上，抵抗分支，祖窟专属开局授权', ctx => (0, core_1.rank)(ctx) >= 4 && ['抵抗', '压制魔性'].includes(ctx.data.历练?.['万毒祖窟噬心蛊鸣']?.分支)),
+        chapter('第四幕', '元婴及以上，抵抗分支，祖窟专属开局授权', ctx => (0, core_1.rank)(ctx) >= 4 && ['抵抗', '压制魔性'].includes(ctx.data.历练?.['万毒祖窟噬心蛊鸣']?.分支 || ctx.data.历练?.['万毒祖窟·噬心蛊鸣']?.分支)),
         chapter('第五幕', '化神及以上，祖窟专属开局授权', ctx => (0, core_1.rank)(ctx) >= 5),
     ],
 };
-exports.nanjiangPlots = [exports.dreamPlot, exports.saintPlot, exports.ancestorPlot];
-exports.nanjiangDaily = [{ name: '五毒教日常', entry: '[事件]五毒教-日常' }];
+const wltyLoc = /云梦泽|武陵桃源|落英溪/;
+const wyazLoc = /十万大山|妖祖谷|万妖朝祖殿/;
+const cygdLoc = /云梦泽|沉郢古都|郢城/;
+const xhgcLoc = /永恒谷|猩红古战场|断脊岭/;
+const ymfLoc = /永恒谷|通幽阁|幽冥府|九幽泉|千棺谷/;
+const wymLoc = /十万大山|万妖盟|潜龙渊|梧桐祭巢/;
+const qxzLoc = /翠玉丘|造物殿|千形宗|百草幽潭|化兽渊/;
+const nwzLoc = /南冥大渊|云梦泽|女娲止水渊|鸿蒙水眼/;
+const isYao = (ctx) => (0, core_1.raceOf)(ctx).includes('妖');
+exports.njWltyPlot = {
+    name: '桃源一梦换浮生',
+    entry: '[事件]南疆-桃源一梦换浮生',
+    order: 31,
+    world: '凡界',
+    regionName: '南疆',
+    region: ctx => (0, core_1.hasLoc)(ctx, wltyLoc),
+    chapters: [chapter('第一幕', '炼气及以上，云梦泽／武陵桃源／落英溪', ctx => (0, core_1.rank)(ctx) >= 1 && (0, core_1.hasLoc)(ctx, wltyLoc))],
+};
+exports.njWyazPlot = {
+    name: '朝祖荣光藏噬魂',
+    entry: '[事件]南疆-朝祖荣光藏噬魂',
+    order: 32,
+    world: '凡界',
+    regionName: '南疆',
+    region: ctx => (0, core_1.hasLoc)(ctx, wyazLoc),
+    chapters: [
+        chapter('第一幕', '筑基及以上妖族，十万大山／妖祖谷／万妖朝祖殿', ctx => (0, core_1.rank)(ctx) >= 2 && isYao(ctx) && (0, core_1.hasLoc)(ctx, wyazLoc)),
+        chapter('第二幕', '元婴及以上妖族，十万大山／妖祖谷／万妖朝祖殿', ctx => (0, core_1.rank)(ctx) >= 4 && isYao(ctx) && (0, core_1.hasLoc)(ctx, wyazLoc)),
+    ],
+};
+exports.njCygdPlot = {
+    name: '沉郢九歌抢残简',
+    entry: '[事件]南疆-沉郢九歌抢残简',
+    order: 33,
+    world: '凡界',
+    regionName: '南疆',
+    region: ctx => (0, core_1.hasLoc)(ctx, cygdLoc),
+    chapters: [
+        chapter('第一幕', '筑基及以上，云梦泽／沉郢古都／郢城', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.hasLoc)(ctx, cygdLoc)),
+        chapter('第二幕', '金丹及以上，云梦泽／沉郢古都／郢城', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, cygdLoc)),
+    ],
+};
+exports.njXhgcPlot = {
+    name: '猩红血莲断残劫',
+    entry: '[事件]南疆-猩红血莲断残劫',
+    order: 34,
+    world: '凡界',
+    regionName: '南疆',
+    region: ctx => (0, core_1.hasLoc)(ctx, xhgcLoc),
+    chapters: [chapter('第一幕', '金丹及以上，永恒谷／猩红古战场／断脊岭', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, xhgcLoc))],
+};
+exports.ymfJyPlot = {
+    name: '幽冥永恒探九幽',
+    entry: '[事件]南疆-幽冥永恒探九幽',
+    order: 35,
+    world: '凡界',
+    regionName: '南疆',
+    region: ctx => (0, core_1.hasLoc)(ctx, ymfLoc),
+    chapters: [
+        chapter('第一幕', '金丹及以上，永恒谷／通幽阁／幽冥府／九幽泉／千棺谷', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, ymfLoc)),
+        chapter('第二幕', '元婴及以上，永恒谷／通幽阁／幽冥府／九幽泉／千棺谷', ctx => (0, core_1.rank)(ctx) >= 4 && (0, core_1.hasLoc)(ctx, ymfLoc)),
+    ],
+};
+exports.wymLfPlot = {
+    name: '龙潜凤栖定妖盟',
+    entry: '[事件]南疆-龙潜凤栖定妖盟',
+    order: 36,
+    world: '凡界',
+    regionName: '南疆',
+    region: ctx => (0, core_1.hasLoc)(ctx, wymLoc),
+    chapters: [
+        chapter('第一幕', '筑基及以上，十万大山／万妖盟／潜龙渊／梧桐祭巢', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.hasLoc)(ctx, wymLoc)),
+        chapter('第二幕', '金丹及以上，十万大山／万妖盟／潜龙渊／梧桐祭巢', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, wymLoc)),
+    ],
+};
+exports.qxzBcPlot = {
+    name: '百草幽潭破畸变',
+    entry: '[事件]南疆-百草幽潭破畸变',
+    order: 37,
+    world: '凡界',
+    regionName: '南疆',
+    region: ctx => (0, core_1.hasLoc)(ctx, qxzLoc),
+    chapters: [chapter('第一幕', '化神及以上，翠玉丘／造物殿／千形宗／百草幽潭／化兽渊', ctx => (0, core_1.rank)(ctx) >= 5 && (0, core_1.hasLoc)(ctx, qxzLoc))],
+};
+exports.njNwzPlot = {
+    name: '女娲止水镇鸿蒙',
+    entry: '[事件]南疆-女娲止水镇鸿蒙',
+    order: 38,
+    world: '凡界',
+    regionName: '南疆',
+    region: ctx => (0, core_1.hasLoc)(ctx, nwzLoc),
+    chapters: [chapter('第一幕', '化神及以上，南冥大渊／云梦泽／女娲止水渊／鸿蒙水眼', ctx => (0, core_1.rank)(ctx) >= 5 && (0, core_1.hasLoc)(ctx, nwzLoc))],
+};
+exports.nanjiangPlots = [
+    exports.dreamPlot,
+    exports.saintPlot,
+    exports.ancestorPlot,
+    exports.njWltyPlot,
+    exports.njWyazPlot,
+    exports.njCygdPlot,
+    exports.njXhgcPlot,
+    exports.ymfJyPlot,
+    exports.wymLfPlot,
+    exports.qxzBcPlot,
+    exports.njNwzPlot,
+];
+exports.nanjiangDaily = [
+    { name: '五毒教日常', entry: '[事件]五毒教-日常' },
+    { name: '湘灵九歌日常', entry: '[事件]湘灵阁-日常' },
+    { name: '翠玉千形山城见闻', entry: '[事件]南疆-翠玉千形山城见闻' },
+];
+
+},
+function(module,exports){"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.dongtuDaily = exports.dongtuPlots = exports.dtDydPlot = exports.dtBlhPlot = exports.dtRyjPlot = exports.plxzXlPlot = exports.dtGdylPlot = exports.dtTcmjPlot = exports.dtMdzfPlot = exports.dtTyajPlot = exports.hhzStlPlot = exports.hhzGfmsPlot = exports.hhzYxwzPlot = exports.hhzBylPlot = exports.lldzCbcPlot = exports.ghgSypyPlot = exports.ghgBgymPlot = void 0;
+const core_1 = load(0);
+const ghgLoc = /霜花岛|月华湖|广寒宫|广寒主殿/;
+const lldzLoc = /流芳岛|琉璃丹宗|试药谷/;
+const hhzLoc = /临渊水乡|临渊城|合欢宗/;
+const tyajLoc = /临渊城|天衍楼|聚仙城/;
+const mdzfLoc = /归墟巨涡|万骸战渊|灵气空洞|魔帝镇压地/;
+const tcmjLoc = /暘谷|眠海|太初梦境/;
+const gdylLoc = /巨蕈菌海|丹香岛|上古丹炉遗址|琉璃丹宗/;
+const plxzLoc = /蓬莱三仙岛|蓬莱仙宗|聚仙城/;
+const ryjLoc = /暘谷|扶桑城|日浴金渊/;
+const blhLoc = /临渊水乡|镇水古堰|万舸沉泽|聚仙城/;
+const dydLoc = /巨蕈菌海|孢光雾渊|流芳岛|丹隐古洞/;
+exports.ghgBgymPlot = {
+    name: '湖心冰棺劫前遗民',
+    entry: '[事件]开局-广寒宫-冰棺遗民',
+    order: 200,
+    world: '凡界',
+    regionName: '东土',
+    authorized: ctx => (0, core_1.hasOpening)(ctx, 'story-guanghan-frozen-qilin'),
+    region: ctx => (0, core_1.hasOpening)(ctx, 'story-guanghan-frozen-qilin') && (0, core_1.hasLoc)(ctx, ghgLoc),
+    completedAliases: ['湖心冰棺·劫前遗民'],
+    chapters: [(0, core_1.chapter)('第一幕', '湖心冰棺专属开局授权，凡界东土霜花岛／月华湖／广寒宫')],
+};
+exports.ghgSypyPlot = {
+    name: '双鱼佩引月下重逢',
+    entry: '[事件]开局-广寒宫-双鱼佩引',
+    order: 201,
+    world: '凡界',
+    authorized: ctx => (0, core_1.hasOpening)(ctx, 'story-guanghan-twin-fish'),
+    region: ctx => (0, core_1.hasOpening)(ctx, 'story-guanghan-twin-fish') && (0, core_1.regionOf)(ctx).includes('东土') && (0, core_1.hasLoc)(ctx, ghgLoc),
+    completedAliases: ['双鱼佩引·月下重逢'],
+    chapters: [
+        (0, core_1.chapter)('第一幕', '双鱼佩引专属开局授权，凡界东土霜花岛／广寒宫／月华湖'),
+        (0, core_1.chapter)('第二幕', '筑基及以上，凡界东土广寒宫／霜花岛／广寒主殿／月华湖，专属开局授权', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.regionOf)(ctx).includes('东土') && (0, core_1.hasLoc)(ctx, ghgLoc)),
+        (0, core_1.chapter)('第三幕', '金丹及以上；求索旧忆须慕璇玑好感≥85且处东土广寒宫范围，专注今生放行凡界任意大地点', ctx => {
+            if ((0, core_1.rank)(ctx) < 3)
+                return false;
+            const b = (0, core_1.branchOf)(ctx, '双鱼佩引月下重逢', ['双鱼佩引·月下重逢']);
+            if (b === '专注今生')
+                return true;
+            if (b === '求索旧忆') {
+                return (0, core_1.regionOf)(ctx).includes('东土') && (0, core_1.hasLoc)(ctx, ghgLoc) && (0, core_1.favorOf)(ctx, '慕璇玑', '广寒宫主·慕璇玑') >= 85;
+            }
+            return false;
+        }),
+    ],
+};
+exports.lldzCbcPlot = {
+    name: '试药谷尝百草',
+    entry: '[事件]开局-琉璃丹宗-尝百草',
+    order: 202,
+    world: '凡界',
+    regionName: '东土',
+    authorized: ctx => (0, core_1.hasOpening)(ctx, 'story-liuli-shennong'),
+    region: ctx => (0, core_1.hasOpening)(ctx, 'story-liuli-shennong') && (0, core_1.hasLoc)(ctx, lldzLoc),
+    completedAliases: ['试药谷·尝百草'],
+    chapters: [(0, core_1.chapter)('第一幕', '尝百草专属开局授权，凡界东土流芳岛／琉璃丹宗／试药谷')],
+};
+exports.hhzBylPlot = {
+    name: '百艳录风流入宗',
+    entry: '[事件]开局-合欢宗-百艳录',
+    order: 203,
+    world: '凡界',
+    regionName: '东土',
+    authorized: ctx => (0, core_1.hasOpening)(ctx, 'story-hehuan-baiyan'),
+    region: ctx => (0, core_1.hasOpening)(ctx, 'story-hehuan-baiyan') && (0, core_1.hasLoc)(ctx, hhzLoc),
+    completedAliases: ['百艳录·风流入宗', '百艳录·万花朝宗', '百艳录·噬阴魔主'],
+    chapters: [
+        (0, core_1.chapter)('第一幕', '百艳录专属开局授权，凡界东土临渊水乡／临渊城／合欢宗'),
+        (0, core_1.chapter)('第二幕', '筑基及以上，合欢宗／临渊城／临渊水乡或东土历练大地点，专属开局授权', ctx => (0, core_1.rank)(ctx) >= 2),
+        (0, core_1.chapter)('第三幕', '金丹及以上，合欢宗／临渊城／临渊水乡，专属开局授权', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, hhzLoc)),
+        (0, core_1.chapter)('第四幕', '元婴及以上，已选多情道或极欲道分支，合欢宗／临渊城', ctx => (0, core_1.rank)(ctx) >= 4 &&
+            (0, core_1.hasLoc)(ctx, /合欢宗|临渊城/) &&
+            ['多情道', '极欲道'].includes((0, core_1.branchOf)(ctx, '百艳录风流入宗', ['百艳录·风流入宗', '百艳录·万花朝宗', '百艳录·噬阴魔主']))),
+    ],
+};
+exports.hhzYxwzPlot = {
+    name: '医心问诊慕怜心',
+    entry: '[事件]开局-合欢宗-医心问诊',
+    order: 204,
+    world: '凡界',
+    regionName: '东土',
+    authorized: ctx => (0, core_1.hasOpening)(ctx, 'story-hehuan-healer'),
+    region: ctx => (0, core_1.hasOpening)(ctx, 'story-hehuan-healer') && (0, core_1.hasLoc)(ctx, hhzLoc),
+    completedAliases: ['医心问诊·慕怜心', '医心问诊·素女道首', '医心问诊·无情法尊'],
+    chapters: [
+        (0, core_1.chapter)('第一幕', '医心问诊专属开局授权，凡界东土临渊城／临渊水乡／合欢宗'),
+        (0, core_1.chapter)('第二幕', '筑基及以上，合欢宗／临渊城／临渊水乡，专属开局授权', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.hasLoc)(ctx, hhzLoc)),
+        (0, core_1.chapter)('第三幕', '金丹及以上，合欢宗／临渊城／临渊水乡，专属开局授权', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, hhzLoc)),
+        (0, core_1.chapter)('第四幕', '元婴及以上，已选顺性化解或止水断念分支，合欢宗／临渊城', ctx => (0, core_1.rank)(ctx) >= 4 &&
+            (0, core_1.hasLoc)(ctx, /合欢宗|临渊城/) &&
+            ['顺性化解', '止水断念'].includes((0, core_1.branchOf)(ctx, '医心问诊慕怜心', ['医心问诊·慕怜心', '医心问诊·素女道首', '医心问诊·无情法尊']))),
+    ],
+};
+exports.hhzGfmsPlot = {
+    name: '古府秘塞众目成欢',
+    entry: '[事件]开局-合欢宗-古府秘塞',
+    order: 205,
+    world: '凡界',
+    regionName: '东土',
+    authorized: ctx => (0, core_1.hasOpening)(ctx, 'story-hehuan-ancient-plug'),
+    region: ctx => (0, core_1.hasOpening)(ctx, 'story-hehuan-ancient-plug') && (0, core_1.hasLoc)(ctx, hhzLoc),
+    completedAliases: ['古府秘塞·众目成欢', '古府秘塞·合欢圣器', '古府秘塞·暗影操盘'],
+    chapters: [
+        (0, core_1.chapter)('第一幕', '古府秘塞专属开局授权，凡界东土临渊水乡／临渊城／合欢宗'),
+        (0, core_1.chapter)('第二幕', '筑基及以上，合欢宗／临渊城／临渊水乡，专属开局授权', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.hasLoc)(ctx, hhzLoc)),
+        (0, core_1.chapter)('第三幕', '金丹及以上，合欢宗／临渊城／临渊水乡，专属开局授权', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, hhzLoc)),
+        (0, core_1.chapter)('第四幕', '元婴及以上，已选宗门聚灵或幽室私宝分支，合欢宗／临渊城', ctx => (0, core_1.rank)(ctx) >= 4 &&
+            (0, core_1.hasLoc)(ctx, /合欢宗|临渊城/) &&
+            ['宗门聚灵', '幽室私宝'].includes((0, core_1.branchOf)(ctx, '古府秘塞众目成欢', ['古府秘塞·众目成欢', '古府秘塞·合欢圣器', '古府秘塞·暗影操盘']))),
+    ],
+};
+exports.hhzStlPlot = {
+    name: '双头龙阴华生灵',
+    entry: '[事件]开局-合欢宗-双头龙生灵',
+    order: 206,
+    world: '凡界',
+    regionName: '东土',
+    authorized: ctx => (0, core_1.hasOpening)(ctx, 'story-hehuan-double-dragon'),
+    region: ctx => (0, core_1.hasOpening)(ctx, 'story-hehuan-double-dragon') && (0, core_1.hasLoc)(ctx, hhzLoc),
+    completedAliases: ['双头龙·阴华生灵', '双头龙·极乐圣宝', '双头龙·红颜道侣'],
+    chapters: [
+        (0, core_1.chapter)('第一幕', '双头龙生灵专属开局授权，凡界东土合欢宗／临渊城／临渊水乡'),
+        (0, core_1.chapter)('第二幕', '筑基及以上，合欢宗／临渊城／临渊水乡，专属开局授权', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.hasLoc)(ctx, hhzLoc)),
+        (0, core_1.chapter)('第三幕', '金丹及以上，合欢宗／临渊城／临渊水乡，专属开局授权', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, hhzLoc)),
+        (0, core_1.chapter)('第四幕', '元婴及以上，已选榻前共谋或器身塑胎分支，合欢宗／临渊城', ctx => (0, core_1.rank)(ctx) >= 4 &&
+            (0, core_1.hasLoc)(ctx, /合欢宗|临渊城/) &&
+            ['榻前共谋', '器身塑胎'].includes((0, core_1.branchOf)(ctx, '双头龙阴华生灵', ['双头龙·阴华生灵', '双头龙·极乐圣宝', '双头龙·红颜道侣']))),
+    ],
+};
+exports.dtTyajPlot = {
+    name: '天衍榜下藏暗局',
+    entry: '[事件]东土-天衍榜下藏暗局',
+    order: 207,
+    world: '凡界',
+    regionName: '东土',
+    region: ctx => (0, core_1.hasLoc)(ctx, tyajLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '筑基及以上，临渊城／天衍楼／聚仙城', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.hasLoc)(ctx, tyajLoc)),
+        (0, core_1.chapter)('第二幕', '金丹及以上，临渊城／天衍楼／聚仙城', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, tyajLoc)),
+    ],
+};
+exports.dtMdzfPlot = {
+    name: '龙筋镇魔问贪心',
+    entry: '[事件]东土-龙筋镇魔问贪心',
+    order: 208,
+    world: '凡界',
+    regionName: '东土',
+    region: ctx => (0, core_1.hasLoc)(ctx, mdzfLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '化神及以上，归墟巨涡／万骸战渊／灵气空洞／魔帝镇压地', ctx => (0, core_1.rank)(ctx) >= 5 && (0, core_1.hasLoc)(ctx, mdzfLoc)),
+        (0, core_1.chapter)('第二幕', '化神及以上，重返归墟巨涡／万骸战渊／灵气空洞／魔帝镇压地', ctx => (0, core_1.rank)(ctx) >= 5 && (0, core_1.hasLoc)(ctx, mdzfLoc)),
+    ],
+};
+exports.dtTcmjPlot = {
+    name: '太初梦海照真我',
+    entry: '[事件]东土-太初梦海照真我',
+    order: 209,
+    world: '凡界',
+    regionName: '东土',
+    region: ctx => (0, core_1.hasLoc)(ctx, tcmjLoc),
+    chapters: [(0, core_1.chapter)('第一幕', '化神及以上，暘谷／眠海／太初梦境', ctx => (0, core_1.rank)(ctx) >= 5 && (0, core_1.hasLoc)(ctx, tcmjLoc))],
+};
+exports.dtGdylPlot = {
+    name: '古炉丹香争绝丹',
+    entry: '[事件]东土-古炉丹香争绝丹',
+    order: 210,
+    world: '凡界',
+    regionName: '东土',
+    region: ctx => (0, core_1.hasLoc)(ctx, gdylLoc),
+    chapters: [(0, core_1.chapter)('第一幕', '金丹及以上，巨蕈菌海／丹香岛／上古丹炉遗址／琉璃丹宗采药营', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, gdylLoc))],
+};
+exports.plxzXlPlot = {
+    name: '蓬莱三岛问仙路',
+    entry: '[事件]东土-蓬莱三岛问仙路',
+    order: 211,
+    world: '凡界',
+    regionName: '东土',
+    region: ctx => (0, core_1.hasLoc)(ctx, plxzLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '金丹及以上，蓬莱三仙岛／蓬莱仙宗／聚仙城', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, plxzLoc)),
+        (0, core_1.chapter)('第二幕', '元婴及以上，蓬莱三仙岛／蓬莱仙宗／聚仙城', ctx => (0, core_1.rank)(ctx) >= 4 && (0, core_1.hasLoc)(ctx, plxzLoc)),
+    ],
+};
+exports.dtRyjPlot = {
+    name: '日浴金渊护扶桑',
+    entry: '[事件]东土-日浴金渊护扶桑',
+    order: 212,
+    world: '凡界',
+    regionName: '东土',
+    region: ctx => (0, core_1.hasLoc)(ctx, /暘谷|扶桑城/),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '元婴及以上，暘谷／扶桑城', ctx => (0, core_1.rank)(ctx) >= 4 && (0, core_1.hasLoc)(ctx, /暘谷|扶桑城/)),
+        (0, core_1.chapter)('第二幕', '化神及以上，暘谷／扶桑城／日浴金渊', ctx => (0, core_1.rank)(ctx) >= 5 && (0, core_1.hasLoc)(ctx, ryjLoc)),
+    ],
+};
+exports.dtBlhPlot = {
+    name: '碧落镇水定古堰',
+    entry: '[事件]东土-碧落镇水定古堰',
+    order: 213,
+    world: '凡界',
+    regionName: '东土',
+    region: ctx => (0, core_1.hasLoc)(ctx, blhLoc),
+    chapters: [(0, core_1.chapter)('第一幕', '金丹及以上，临渊水乡／镇水古堰／万舸沉泽／聚仙城', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, blhLoc))],
+};
+exports.dtDydPlot = {
+    name: '孢光丹隐寻古方',
+    entry: '[事件]东土-孢光丹隐寻古方',
+    order: 214,
+    world: '凡界',
+    regionName: '东土',
+    region: ctx => (0, core_1.hasLoc)(ctx, dydLoc),
+    chapters: [(0, core_1.chapter)('第一幕', '金丹及以上，巨蕈菌海／孢光雾渊／流芳岛／丹隐古洞', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, dydLoc))],
+};
+exports.dongtuPlots = [
+    exports.ghgBgymPlot,
+    exports.ghgSypyPlot,
+    exports.lldzCbcPlot,
+    exports.hhzBylPlot,
+    exports.hhzYxwzPlot,
+    exports.hhzGfmsPlot,
+    exports.hhzStlPlot,
+    exports.dtTyajPlot,
+    exports.dtMdzfPlot,
+    exports.dtTcmjPlot,
+    exports.dtGdylPlot,
+    exports.plxzXlPlot,
+    exports.dtRyjPlot,
+    exports.dtBlhPlot,
+    exports.dtDydPlot,
+];
+exports.dongtuDaily = [
+    { name: '广寒宫日常', entry: '[事件]广寒宫-日常' },
+    { name: '琉璃丹宗日常', entry: '[事件]琉璃丹宗-日常' },
+    { name: '临渊海市拾珍', entry: '[事件]东土-临渊海市拾珍' },
+    { name: '蓬莱聚仙海岛见闻', entry: '[事件]东土-蓬莱聚仙海岛见闻' },
+];
+
+},
+function(module,exports){"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.zhongyuanDaily = exports.zhongyuanPlots = exports.zyBhzPlot = exports.zyDydPlot = exports.zyXszPlot = exports.wdxzWdPlot = exports.zyQycxPlot = exports.zySydPlot = exports.zyZmysPlot = exports.zyBcxzPlot = exports.lwmSgxqPlot = exports.lwmNwysPlot = void 0;
+const core_1 = load(0);
+const bcxzLoc = /北辰学宫|胜天城|中原学府|通济城|天江/;
+const zmysLoc = /胜天城|镇魔司|通济城/;
+const sydLoc = /试玉殿|中原秘境/;
+const qycxLoc = /七曜藏星窟|中原星象古迹|中原古迹/;
+const wdxzLoc = /万木悟道古林|问道山|问道仙宗|望仙城/;
+const xszLoc = /七曜连峰|璇玑台|星蚀宗|窥天残台/;
+const dydLoc = /胜天城|中州沃野|乾元圣朝|大禹故渎|丹朱遗枰/;
+const bhzLoc = /雾锁泽林|灵花平畴|沉雾药庐|百花冢/;
+exports.lwmNwysPlot = {
+    name: '陨星换心女娲遗石',
+    entry: '[事件]开局-萝武门-女娲遗石',
+    order: 300,
+    world: '凡界',
+    authorized: ctx => (0, core_1.hasOpening)(ctx, 'story-luowu-nuwa'),
+    region: ctx => (0, core_1.hasOpening)(ctx, 'story-luowu-nuwa') && (0, core_1.regionOf)(ctx).includes('中原') && (0, core_1.hasLoc)(ctx, /灼华山|萝武门|熔岩窟|万重瀑/),
+    completedAliases: ['陨星换心·女娲遗石'],
+    chapters: [
+        (0, core_1.chapter)('第一幕', '女娲遗石专属开局授权，凡界中原灼华山／萝武门／熔岩窟'),
+        (0, core_1.chapter)('第二幕', '筑基及以上，萝武门／灼华山／灼华池／熔岩窟，专属开局授权', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.regionOf)(ctx).includes('中原') && (0, core_1.hasLoc)(ctx, /萝武门|灼华山|灼华池|熔岩窟/)),
+        (0, core_1.chapter)('第三幕', '金丹及以上，萝武门／灼华山／擎天殿，专属开局授权', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.regionOf)(ctx).includes('中原') && (0, core_1.hasLoc)(ctx, /萝武门|灼华山|擎天殿/)),
+        (0, core_1.chapter)('第四幕', '化神及以上，萝武门／灼华山或凡界大地点，专属开局授权', ctx => (0, core_1.rank)(ctx) >= 5 && (0, core_1.world)(ctx) === '凡界'),
+    ],
+};
+exports.lwmSgxqPlot = {
+    name: '遗镜归宗溯光寻亲',
+    entry: '[事件]开局-萝武门-溯光寻亲',
+    order: 301,
+    world: '凡界',
+    regionName: '中原',
+    authorized: ctx => (0, core_1.hasOpening)(ctx, 'story-luowu-mirror'),
+    region: ctx => (0, core_1.hasOpening)(ctx, 'story-luowu-mirror') && (0, core_1.hasLoc)(ctx, /灼华山|萝武门|擎天殿/),
+    completedAliases: ['遗镜归宗·溯光寻亲'],
+    chapters: [(0, core_1.chapter)('第一幕', '溯光寻亲专属开局授权，凡界中原灼华山／萝武门／擎天殿')],
+};
+exports.zyBcxzPlot = {
+    name: '北辰问学济民生',
+    entry: '[事件]中原-北辰问学济民生',
+    order: 302,
+    world: '凡界',
+    regionName: '中原',
+    region: ctx => (0, core_1.hasLoc)(ctx, /北辰学宫|胜天城|中原学府/),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '炼气及以上，北辰学宫／胜天城／中原学府', ctx => (0, core_1.rank)(ctx) >= 1 && (0, core_1.hasLoc)(ctx, /北辰学宫|胜天城|中原学府/)),
+        (0, core_1.chapter)('第二幕', '筑基及以上，北辰学宫／通济城／天江／胜天城', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.hasLoc)(ctx, bcxzLoc)),
+        (0, core_1.chapter)('第三幕', '金丹及以上，北辰学宫／胜天城', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, /北辰学宫|胜天城/)),
+    ],
+};
+exports.zyZmysPlot = {
+    name: '镇魔错名寻真凶',
+    entry: '[事件]中原-镇魔错名寻真凶',
+    order: 303,
+    world: '凡界',
+    regionName: '中原',
+    region: ctx => (0, core_1.hasLoc)(ctx, zmysLoc),
+    chapters: [(0, core_1.chapter)('第一幕', '筑基及以上，胜天城／镇魔司／通济城', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.hasLoc)(ctx, zmysLoc))],
+};
+exports.zySydPlot = {
+    name: '试玉照心知所止',
+    entry: '[事件]中原-试玉照心知所止',
+    order: 304,
+    world: '凡界',
+    regionName: '中原',
+    region: ctx => (0, core_1.hasLoc)(ctx, sydLoc),
+    chapters: [(0, core_1.chapter)('第一幕', '筑基及以上，试玉殿／中原秘境', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.hasLoc)(ctx, sydLoc))],
+};
+exports.zyQycxPlot = {
+    name: '七曜古历辨真星',
+    entry: '[事件]中原-七曜古历辨真星',
+    order: 305,
+    world: '凡界',
+    regionName: '中原',
+    region: ctx => (0, core_1.hasLoc)(ctx, qycxLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '金丹及以上，七曜藏星窟／中原星象古迹', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, qycxLoc)),
+        (0, core_1.chapter)('第二幕', '金丹后期或元婴及以上，七曜藏星窟／中原古迹', ctx => (0, core_1.rankAtLeast)(ctx, 3, true) && (0, core_1.hasLoc)(ctx, qycxLoc)),
+    ],
+};
+exports.wdxzWdPlot = {
+    name: '问道林下辩古阵',
+    entry: '[事件]中原-问道林下辩古阵',
+    order: 306,
+    world: '凡界',
+    regionName: '中原',
+    region: ctx => (0, core_1.hasLoc)(ctx, wdxzLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '筑基及以上，万木悟道古林／问道山／问道仙宗／望仙城', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.hasLoc)(ctx, wdxzLoc)),
+        (0, core_1.chapter)('第二幕', '金丹及以上，万木悟道古林／问道山／问道仙宗／望仙城', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, wdxzLoc)),
+    ],
+};
+exports.zyXszPlot = {
+    name: '窥天残台断星蚀',
+    entry: '[事件]中原-窥天残台断星蚀',
+    order: 307,
+    world: '凡界',
+    regionName: '中原',
+    region: ctx => (0, core_1.hasLoc)(ctx, xszLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '元婴及以上，七曜连峰／璇玑台／星蚀宗／窥天残台', ctx => (0, core_1.rank)(ctx) >= 4 && (0, core_1.hasLoc)(ctx, xszLoc)),
+        (0, core_1.chapter)('第二幕', '化神及以上，七曜连峰／璇玑台／星蚀宗／窥天残台', ctx => (0, core_1.rank)(ctx) >= 5 && (0, core_1.hasLoc)(ctx, xszLoc)),
+    ],
+};
+exports.zyDydPlot = {
+    name: '大禹故渎定皇脉',
+    entry: '[事件]中原-大禹故渎定皇脉',
+    order: 308,
+    world: '凡界',
+    regionName: '中原',
+    region: ctx => (0, core_1.hasLoc)(ctx, dydLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '筑基及以上，胜天城／中州沃野／乾元圣朝／大禹故渎／丹朱遗枰', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.hasLoc)(ctx, dydLoc)),
+        (0, core_1.chapter)('第二幕', '金丹及以上，胜天城／中州沃野／乾元圣朝／大禹故渎／丹朱遗枰', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, dydLoc)),
+    ],
+};
+exports.zyBhzPlot = {
+    name: '沉雾百花解痴心',
+    entry: '[事件]中原-沉雾百花解痴心',
+    order: 309,
+    world: '凡界',
+    regionName: '中原',
+    region: ctx => (0, core_1.hasLoc)(ctx, bhzLoc),
+    chapters: [(0, core_1.chapter)('第一幕', '金丹及以上，雾锁泽林／灵花平畴／沉雾药庐／百花冢', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, bhzLoc))],
+};
+exports.zhongyuanPlots = [
+    exports.lwmNwysPlot,
+    exports.lwmSgxqPlot,
+    exports.zyBcxzPlot,
+    exports.zyZmysPlot,
+    exports.zySydPlot,
+    exports.zyQycxPlot,
+    exports.wdxzWdPlot,
+    exports.zyXszPlot,
+    exports.zyDydPlot,
+    exports.zyBhzPlot,
+];
+exports.zhongyuanDaily = [
+    { name: '萝武门日常', entry: '[事件]萝武门-日常' },
+    { name: '通济城见闻', entry: '[事件]中原-通济城见闻' },
+    { name: '望仙城坊市见闻', entry: '[事件]中原-望仙城坊市见闻' },
+];
+
+},
+function(module,exports){"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.beijingDaily = exports.beijingPlots = exports.bjSlxPlot = exports.bjXghPlot = exports.xlmjQgPlot = exports.lfzJxPlot = exports.bjXybgPlot = exports.bjGxjsPlot = exports.bjJgsdPlot = exports.bjJybdPlot = void 0;
+const core_1 = load(0);
+const jybdLoc = /烬阳城|北境坊市/;
+const jgsdLoc = /极光神殿|北境冰原|极北冰崖/;
+const gxjsLoc = /归墟旧伤|北境极渊海疆|极冥渊/;
+const xybgLoc = /星陨堡地宫|星陨堡|沙裔商邦|北境荒漠|银沙落星漠/;
+const lfzLoc = /南风锦绣|锦绣城|聆风斋|沧澜王朝/;
+const xlmjLoc = /不周残脊|千骨陉|千骨陉血池|龙吟窟/;
+const xghLoc = /玄冰浮海|玄龟海宫|极冥渊|鲲鹏化形之渊/;
+const slxLoc = /银沙落星漠|千镜盐泽|盐镜社|蜃楼裂隙/;
+exports.bjJybdPlot = {
+    name: '烬阳辨丹问真价',
+    entry: '[事件]北境-烬阳辨丹问真价',
+    order: 400,
+    world: '凡界',
+    regionName: '北境',
+    region: ctx => (0, core_1.hasLoc)(ctx, jybdLoc),
+    chapters: [(0, core_1.chapter)('第一幕', '筑基及以上，烬阳城／北境坊市', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.hasLoc)(ctx, jybdLoc))],
+};
+exports.bjJgsdPlot = {
+    name: '极光辨影寻同归',
+    entry: '[事件]北境-极光辨影寻同归',
+    order: 401,
+    world: '凡界',
+    regionName: '北境',
+    region: ctx => (0, core_1.hasLoc)(ctx, jgsdLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '筑基及以上，极光神殿／北境冰原／极北冰崖', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.hasLoc)(ctx, jgsdLoc)),
+        (0, core_1.chapter)('第二幕', '金丹及以上，极光神殿／北境冰原', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, /极光神殿|北境冰原/)),
+    ],
+};
+exports.bjGxjsPlot = {
+    name: '归墟刀痕止步录',
+    entry: '[事件]北境-归墟刀痕止步录',
+    order: 402,
+    world: '凡界',
+    regionName: '北境',
+    region: ctx => (0, core_1.hasLoc)(ctx, gxjsLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '化神及以上，归墟旧伤／北境极渊海疆', ctx => (0, core_1.rank)(ctx) >= 5 && (0, core_1.hasLoc)(ctx, gxjsLoc)),
+        (0, core_1.chapter)('第二幕', '化神及以上，重返归墟旧伤／极渊海疆', ctx => (0, core_1.rank)(ctx) >= 5 && (0, core_1.hasLoc)(ctx, gxjsLoc)),
+    ],
+};
+exports.bjXybgPlot = {
+    name: '星陨旧契照库门',
+    entry: '[事件]北境-星陨旧契照库门',
+    order: 403,
+    world: '凡界',
+    regionName: '北境',
+    region: ctx => (0, core_1.hasLoc)(ctx, xybgLoc),
+    chapters: [(0, core_1.chapter)('第一幕', '筑基及以上，星陨堡地宫／沙裔商邦／北境荒漠', ctx => (0, core_1.rank)(ctx) >= 2 && (0, core_1.hasLoc)(ctx, xybgLoc))],
+};
+exports.lfzJxPlot = {
+    name: '聆风锦绣辩商契',
+    entry: '[事件]北境-聆风锦绣辩商契',
+    order: 404,
+    world: '凡界',
+    regionName: '北境',
+    region: ctx => (0, core_1.hasLoc)(ctx, lfzLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '金丹及以上，南风锦绣／锦绣城／聆风斋／沧澜王朝', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, lfzLoc)),
+        (0, core_1.chapter)('第二幕', '元婴及以上，南风锦绣／锦绣城／聆风斋／沧澜王朝', ctx => (0, core_1.rank)(ctx) >= 4 && (0, core_1.hasLoc)(ctx, lfzLoc)),
+    ],
+};
+exports.xlmjQgPlot = {
+    name: '千骨血池断密祭',
+    entry: '[事件]北境-千骨血池断密祭',
+    order: 405,
+    world: '凡界',
+    regionName: '北境',
+    region: ctx => (0, core_1.hasLoc)(ctx, xlmjLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '元婴及以上，不周残脊／千骨陉／龙吟窟', ctx => (0, core_1.rank)(ctx) >= 4 && (0, core_1.hasLoc)(ctx, xlmjLoc)),
+        (0, core_1.chapter)('第二幕', '化神及以上，不周残脊／千骨陉／龙吟窟', ctx => (0, core_1.rank)(ctx) >= 5 && (0, core_1.hasLoc)(ctx, xlmjLoc)),
+    ],
+};
+exports.bjXghPlot = {
+    name: '玄龟海宫溯鲲渊',
+    entry: '[事件]北境-玄龟海宫溯鲲渊',
+    order: 406,
+    world: '凡界',
+    regionName: '北境',
+    region: ctx => (0, core_1.hasLoc)(ctx, xghLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '元婴及以上，玄冰浮海／玄龟海宫／极冥渊／鲲鹏化形之渊', ctx => (0, core_1.rank)(ctx) >= 4 && (0, core_1.hasLoc)(ctx, xghLoc)),
+        (0, core_1.chapter)('第二幕', '化神及以上，玄冰浮海／玄龟海宫／极冥渊／鲲鹏化形之渊', ctx => (0, core_1.rank)(ctx) >= 5 && (0, core_1.hasLoc)(ctx, xghLoc)),
+    ],
+};
+exports.bjSlxPlot = {
+    name: '蜃楼盐泽寻古商',
+    entry: '[事件]北境-蜃楼盐泽寻古商',
+    order: 407,
+    world: '凡界',
+    regionName: '北境',
+    region: ctx => (0, core_1.hasLoc)(ctx, slxLoc),
+    chapters: [(0, core_1.chapter)('第一幕', '元婴及以上，银沙落星漠／千镜盐泽／盐镜社／蜃楼裂隙', ctx => (0, core_1.rank)(ctx) >= 4 && (0, core_1.hasLoc)(ctx, slxLoc))],
+};
+exports.beijingPlots = [
+    exports.bjJybdPlot,
+    exports.bjJgsdPlot,
+    exports.bjGxjsPlot,
+    exports.bjXybgPlot,
+    exports.lfzJxPlot,
+    exports.xlmjQgPlot,
+    exports.bjXghPlot,
+    exports.bjSlxPlot,
+];
+exports.beijingDaily = [
+    { name: '千机门日常', entry: '[事件]千机门-日常' },
+    { name: '烬阳锦绣坊市见闻', entry: '[事件]北境-烬阳锦绣坊市见闻' },
+];
+
+},
+function(module,exports){"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.xiyuDaily = exports.xiyuPlots = exports.xyWftPlot = exports.qnmYsPlot = exports.bhtSrPlot = exports.ynzXsPlot = exports.xyBsslPlot = exports.xyCtljPlot = exports.xyZjzPlot = exports.txjzWjPlot = void 0;
+const core_1 = load(0);
+const txLoc = /天玄剑宗|无垠雪山|万剑坪|问剑崖|天玄殿/;
+const zjzLoc = /天玄剑宗|无垠雪山|葬剑冢/;
+const ctljLoc = /承天岳|承天论剑台|天玄剑宗/;
+const bsslLoc = /不死沙陵|拜日金都|无尽沙海|流沙星海/;
+const ynzLoc = /无垠雪山|玉女宗|羲皇古朝/;
+const bhtLoc = /柔风海湾|圣火塔|拜火坛|西冥渊|沉日古城/;
+const qnmLoc = /昆仑神墟|三青鸟亭|青鸟门|玉山神柱|昆吾石塬|石龙暗河/;
+const wftLoc = /菩提雪山|菩提禅宗|万佛舍利塔|楼兰旧地|镜花蜃楼/;
+const isTianxuan = (ctx) => (0, core_1.identity)(ctx).includes('天玄剑宗') || (0, core_1.identity)(ctx).includes('天玄');
+exports.txjzWjPlot = {
+    name: '天玄问剑照初心',
+    entry: '[事件]西域-天玄问剑照初心',
+    order: 500,
+    world: '凡界',
+    regionName: '西域',
+    region: ctx => (0, core_1.hasLoc)(ctx, txLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '炼气期天玄剑宗弟子，天玄剑宗／无垠雪山范围', ctx => (0, core_1.rank)(ctx) === 1 && isTianxuan(ctx) && (0, core_1.hasLoc)(ctx, txLoc)),
+        (0, core_1.chapter)('第二幕', '筑基及以上天玄剑宗成员，天玄剑宗／无垠雪山范围', ctx => (0, core_1.rank)(ctx) >= 2 && isTianxuan(ctx) && (0, core_1.hasLoc)(ctx, txLoc)),
+        (0, core_1.chapter)('第三幕', '金丹及以上天玄剑宗成员，天玄剑宗／葬剑冢范围', ctx => (0, core_1.rank)(ctx) >= 3 && isTianxuan(ctx) && (0, core_1.hasLoc)(ctx, /天玄剑宗|无垠雪山|问剑崖|葬剑冢/)),
+    ],
+};
+exports.xyZjzPlot = {
+    name: '葬剑残歌问旧锋',
+    entry: '[事件]西域-葬剑残歌问旧锋',
+    order: 501,
+    world: '凡界',
+    regionName: '西域',
+    region: ctx => (0, core_1.hasLoc)(ctx, zjzLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '金丹及以上天玄剑宗成员，天玄剑宗／无垠雪山／葬剑冢', ctx => (0, core_1.rank)(ctx) >= 3 && isTianxuan(ctx) && (0, core_1.hasLoc)(ctx, zjzLoc)),
+        (0, core_1.chapter)('第二幕', '元婴及以上天玄剑宗成员，天玄剑宗／无垠雪山／葬剑冢', ctx => (0, core_1.rank)(ctx) >= 4 && isTianxuan(ctx) && (0, core_1.hasLoc)(ctx, zjzLoc)),
+    ],
+};
+exports.xyCtljPlot = {
+    name: '承天剑台照锋芒',
+    entry: '[事件]西域-承天剑台照锋芒',
+    order: 502,
+    world: '凡界',
+    regionName: '西域',
+    region: ctx => (0, core_1.hasLoc)(ctx, ctljLoc),
+    chapters: [(0, core_1.chapter)('第一幕', '金丹及以上，承天岳／承天论剑台／天玄剑宗', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, ctljLoc))],
+};
+exports.xyBsslPlot = {
+    name: '沙陵铜令换班客',
+    entry: '[事件]西域-沙陵铜令换班客',
+    order: 503,
+    world: '凡界',
+    regionName: '西域',
+    region: ctx => (0, core_1.hasLoc)(ctx, bsslLoc),
+    chapters: [(0, core_1.chapter)('第一幕', '金丹及以上，不死沙陵／拜日金都／无尽沙海', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, bsslLoc))],
+};
+exports.ynzXsPlot = {
+    name: '玉女寒麓解心霜',
+    entry: '[事件]西域-玉女寒麓解心霜',
+    order: 504,
+    world: '凡界',
+    regionName: '西域',
+    region: ctx => (0, core_1.hasLoc)(ctx, ynzLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '金丹及以上，无垠雪山／玉女宗／羲皇古朝', ctx => (0, core_1.rank)(ctx) >= 3 && (0, core_1.hasLoc)(ctx, ynzLoc)),
+        (0, core_1.chapter)('第二幕', '元婴及以上，无垠雪山／玉女宗／羲皇古朝', ctx => (0, core_1.rank)(ctx) >= 4 && (0, core_1.hasLoc)(ctx, ynzLoc)),
+    ],
+};
+exports.bhtSrPlot = {
+    name: '圣火沉日溯古殿',
+    entry: '[事件]西域-圣火沉日溯古殿',
+    order: 505,
+    world: '凡界',
+    regionName: '西域',
+    region: ctx => (0, core_1.hasLoc)(ctx, bhtLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '元婴及以上，柔风海湾／圣火塔／拜火坛／西冥渊／沉日古城', ctx => (0, core_1.rank)(ctx) >= 4 && (0, core_1.hasLoc)(ctx, bhtLoc)),
+        (0, core_1.chapter)('第二幕', '化神及以上，柔风海湾／圣火塔／拜火坛／西冥渊／沉日古城', ctx => (0, core_1.rank)(ctx) >= 5 && (0, core_1.hasLoc)(ctx, bhtLoc)),
+    ],
+};
+exports.qnmYsPlot = {
+    name: '青鸟玉山问神柱',
+    entry: '[事件]西域-青鸟玉山问神柱',
+    order: 506,
+    world: '凡界',
+    regionName: '西域',
+    region: ctx => (0, core_1.hasLoc)(ctx, qnmLoc),
+    chapters: [
+        (0, core_1.chapter)('第一幕', '元婴及以上，昆仑神墟／青鸟门／玉山神柱等大地点', ctx => (0, core_1.rank)(ctx) >= 4 && (0, core_1.hasLoc)(ctx, qnmLoc)),
+        (0, core_1.chapter)('第二幕', '化神及以上，昆仑神墟／青鸟门／玉山神柱等大地点', ctx => (0, core_1.rank)(ctx) >= 5 && (0, core_1.hasLoc)(ctx, qnmLoc)),
+    ],
+};
+exports.xyWftPlot = {
+    name: '菩提舍利镇蜃楼',
+    entry: '[事件]西域-菩提舍利镇蜃楼',
+    order: 507,
+    world: '凡界',
+    regionName: '西域',
+    region: ctx => (0, core_1.hasLoc)(ctx, wftLoc),
+    chapters: [(0, core_1.chapter)('第一幕', '化神及以上，菩提雪山／菩提禅宗／楼兰旧地等大地点', ctx => (0, core_1.rank)(ctx) >= 5 && (0, core_1.hasLoc)(ctx, wftLoc))],
+};
+exports.xiyuPlots = [
+    exports.txjzWjPlot,
+    exports.xyZjzPlot,
+    exports.xyCtljPlot,
+    exports.xyBsslPlot,
+    exports.ynzXsPlot,
+    exports.bhtSrPlot,
+    exports.qnmYsPlot,
+    exports.xyWftPlot,
+];
+exports.xiyuDaily = [
+    { name: '天玄剑宗日常', entry: '[事件]天玄剑宗-日常' },
+    { name: '雪山玉女沙海见闻', entry: '[事件]西域-雪山玉女沙海见闻' },
+];
 
 }],cache={};function load(id){if(cache[id])return cache[id].exports;const module={exports:{}};cache[id]=module;modules[id](module,module.exports);return module.exports;}return {...load(0),...load(1)};})();
 const snapshot = getMessageVar('stat_data', { defaults: {} }) || {};
-const decision = plotRuntime.dispatchPlots(snapshot, '', plotRuntime.registeredPlots, plotRuntime.registeredDaily, ["➤背景设定-start","世界设定-世界观","世界设定-五行生克","世界设定-生命种族","世界设定-修为境界","世界设定-经济系统","世界设定-伦理","世界设定-灵根与体质","世界设定-物品功法","世界设定-技艺","➤背景设定-end","➤世界信息-start","世界层级","[mvu_plot]地域-凡界-中原","[mvu_plot]地域-凡界-东土","[mvu_plot]地域-凡界-西域","[mvu_plot]地域-凡界-南疆","[mvu_plot]地域-凡界-北境","[mvu_plot]地域-灵界-沧溟大陆","[mvu_plot]地域-灵界-圣银大陆","[mvu_plot]地域-灵界-星坠大陆","[mvu_plot]地域-灵界-灵境大陆","[mvu_plot]地域-灵界-太初大陆","[mvu_plot]地域-灵界-万兽大陆","[mvu_plot]地域-灵界-殒落大陆","[mvu_plot]地域-冥界","➤世界信息-end","➤人物信息-start","[mvu_plot]人物-北境-千机门","[mvu_plot]人物-北境-南风国","[mvu_plot]人物-北境-沙裔商邦","[mvu_plot]人物-北境-沧澜王朝","[mvu_plot]人物-北境-烬阳城","[mvu_plot]人物-北境-盐镜社","[mvu_plot]人物-北境-聆风斋","[mvu_plot]人物-北境-苍狼汗国","[mvu_plot]人物-北境-血莲密教","[mvu_plot]人物-西域-天玄剑宗","[mvu_plot]人物-西域-拜火坛","[mvu_plot]人物-西域-玉女宗","[mvu_plot]人物-西域-羲皇朝","[mvu_plot]人物-西域-赤焰拜日国","[mvu_plot]人物-西域-青鸟门","[mvu_plot]人物-南疆-万妖盟-潜龙族","[mvu_plot]人物-南疆-万妖盟-落凤族","[mvu_plot]人物-南疆-万妖盟-青丘狐族","[mvu_plot]人物-南疆-五毒教","[mvu_plot]人物-南疆-千形宗","[mvu_plot]人物-南疆-大祀王朝","[mvu_plot]人物-南疆-幽冥府","[mvu_plot]人物-南疆-楚天王朝","[mvu_plot]人物-南疆-湘灵阁","[mvu_plot]人物-东土-临渊城","[mvu_plot]人物-东土-合欢宗","[mvu_plot]人物-东土-天衍楼","[mvu_plot]人物-东土-广寒宫","[mvu_plot]人物-东土-扶桑城","[mvu_plot]人物-东土-琉璃丹宗","[mvu_plot]人物-东土-碧落海族","[mvu_plot]人物-东土-聚仙城","[mvu_plot]人物-东土-蓬莱仙宗","[mvu_plot]人物-中原-中州散修","[mvu_plot]人物-中原-乾元皇室","[mvu_plot]人物-中原-净世军","[mvu_plot]人物-中原-北辰学宫","[mvu_plot]人物-中原-星蚀宗","[mvu_plot]人物-中原-望仙城","[mvu_plot]人物-中原-萝武门","[mvu_plot]人物-中原-通济城","[mvu_plot]人物-中原-镇魔司","[mvu_plot]人物-中原-问道仙宗","[mvu_plot]人物-中原-雾林木灵","[mvu_plot]人物-星坠大陆-曜天神宫","[mvu_plot]人物-星坠大陆-万象学宫","[mvu_plot]人物-星坠大陆-观星司","[mvu_plot]人物-星坠大陆-璇玑天工宗","[mvu_plot]人物-星坠大陆-青岚回春谷","[mvu_plot]人物-星坠大陆-守一台","[mvu_plot]人物-星坠大陆-镜心乐府","[mvu_plot]人物-星坠大陆-观潮舟宗","[mvu_plot]人物-星坠大陆-曜京","[mvu_plot]人物-星坠大陆-九河皇朝","[mvu_plot]人物-星坠大陆-烟水十二城盟","[mvu_plot]人物-星坠大陆-长风牧国","[mvu_plot]人物-星坠大陆-南溟商国","[mvu_plot]人物-星坠大陆-玲珑城","[mvu_plot]人物-圣银大陆-十二柱神庭","[mvu_plot]人物-圣银大陆-明辩学宫","[mvu_plot]人物-圣银大陆-天冠城-飞禽信使盟","[mvu_plot]人物-圣银大陆-天冠城","[mvu_plot]人物-圣银大陆-白垣七城盟","[mvu_plot]人物-圣银大陆-银盾战庭","[mvu_plot]人物-圣银大陆-月桂医谕院","[mvu_plot]人物-圣银大陆-琴浪海邦","[mvu_plot]人物-圣银大陆-千帆城","[mvu_plot]人物-圣银大陆-月桂城-静梦林","[mvu_plot]人物-圣银大陆-柱环城","[mvu_plot]人物-圣银大陆-丰穗田邦","[mvu_plot]人物-圣银大陆-穗冠城-银榄长坡","[mvu_plot]人物-圣银大陆-穗冠城-三谷水表厅","[mvu_plot]人物-圣银大陆-赤陶百工宗","[mvu_plot]人物-圣银大陆-赤陶工城联合","[mvu_plot]人物-圣银大陆-赤陶城","[mvu_plot]人物-圣银大陆-苍角牧盟","[mvu_plot]人物-圣银大陆-逐风城","[mvu_plot]人物-圣银大陆-九艺诗院","[mvu_plot]人物-灵境大陆-百卉仙宫","[mvu_plot]人物-灵境大陆-衡岳石庭","[mvu_plot]人物-灵境大陆-四时观","[mvu_plot]人物-灵境大陆-素问山","[mvu_plot]人物-灵境大陆-绛霞窑宗","[mvu_plot]人物-灵境大陆-听潮水府","[mvu_plot]人物-灵境大陆-芳洲国","[mvu_plot]人物-灵境大陆-白璧诸城","[mvu_plot]人物-灵境大陆-镜泊国","[mvu_plot]人物-灵境大陆-长晴国","[mvu_plot]人物-灵境大陆-养真院","[mvu_plot]人物-灵境大陆-青篁驿","[mvu_plot]人物-灵境大陆-芳津城-织雨坊","[mvu_plot]人物-灵境大陆-花隐集","[mvu_plot]人物-灵境大陆-百香驿","[mvu_plot]人物-灵境大陆-照汀城-镜泊河渡","[mvu_plot]人物-万兽大陆-镇岳山盟","[mvu_plot]人物-万兽大陆-千翎崖","[mvu_plot]人物-万兽大陆-九曲丘","[mvu_plot]人物-万兽大陆-回芳谷","[mvu_plot]人物-万兽大陆-经纬宫","[mvu_plot]人物-万兽大陆-百工巢","[mvu_plot]人物-万兽大陆-伏蜇洞","[mvu_plot]人物-万兽大陆-回澜府","[mvu_plot]人物-万兽大陆-群潮庭","[mvu_plot]人物-万兽大陆-百川国","[mvu_plot]人物-万兽大陆-丹翎崖国","[mvu_plot]人物-万兽大陆-青萝山国","[mvu_plot]人物-万兽大陆-通壤城盟","[mvu_plot]人物-万兽大陆-盐泉驿盟","[mvu_plot]人物-万兽大陆-绮罗国","[mvu_plot]人物-万兽大陆-镜汀城盟","[mvu_plot]人物-万兽大陆-潮生湾盟","[mvu_plot]人物-万兽大陆-暖川集","[mvu_plot]人物-万兽大陆-丹翎城","[mvu_plot]人物-万兽大陆-萝阴城","[mvu_plot]人物-万兽大陆-会川城","[mvu_plot]人物-万兽大陆-冷灯驿","[mvu_plot]人物-万兽大陆-绮罗城","[mvu_plot]人物-万兽大陆-镜汀城","[mvu_plot]人物-万兽大陆-潮生港","[mvu_plot]人物-沧溟大陆-澄珠宫","[mvu_plot]人物-沧溟大陆-明珠城邦盟","[mvu_plot]人物-沧溟大陆-珠阙城","[mvu_plot]人物-沧溟大陆-青绡苑","[mvu_plot]人物-沧溟大陆-青绡海国","[mvu_plot]人物-沧溟大陆-绡根城","[mvu_plot]人物-沧溟大陆-回流天院","[mvu_plot]人物-沧溟大陆-环廊商盟","[mvu_plot]人物-沧溟大陆-环枢城","[mvu_plot]人物-沧溟大陆-寒灯台","[mvu_plot]人物-沧溟大陆-寒镜海国","[mvu_plot]人物-沧溟大陆-暖镜城","[mvu_plot]人物-沧溟大陆-赤炉山","[mvu_plot]人物-沧溟大陆-赤脊诸埠","[mvu_plot]人物-沧溟大陆-赤炉埠","[mvu_plot]人物-沧溟大陆-育海谷","[mvu_plot]人物-沧溟大陆-温苗海国","[mvu_plot]人物-沧溟大陆-温苗城","[mvu_plot]人物-沧溟大陆-听泉院","[mvu_plot]人物-沧溟大陆-栖泉集","[mvu_plot]人物-沧溟大陆-照渊书宫","[mvu_plot]人物-沧溟大陆-幽灯渊国","[mvu_plot]人物-沧溟大陆-幽灯城","[mvu_plot]人物-沧溟大陆-垂天阁","[mvu_plot]人物-沧溟大陆-海门港盟","[mvu_plot]人物-沧溟大陆-双阙港","[mvu_plot]人物-太初大陆-观岳道院","[mvu_plot]人物-太初大陆-承川古国","[mvu_plot]人物-太初大陆-负岳庭","[mvu_plot]人物-太初大陆-赤阶城","[mvu_plot]人物-太初大陆-听澜宗","[mvu_plot]人物-太初大陆-白汀诸城盟","[mvu_plot]人物-太初大陆-濡生谷","[mvu_plot]人物-太初大陆-潮根埠","[mvu_plot]人物-太初大陆-青井镇","[mvu_plot]人物-太初大陆-养火宗","[mvu_plot]人物-太初大陆-陶都","[mvu_plot]人物-太初大陆-长苇泽国","[mvu_plot]人物-太初大陆-万程院","[mvu_plot]人物-太初大陆-大风部盟","[mvu_plot]人物-太初大陆-问源关","[mvu_plot]人物-殒落大陆-遗火小庐","[mvu_plot]人物-殒落大陆-藏息医舍","[mvu_plot]人物-冥界-玄津宫","[mvu_plot]人物-冥界-澄川宗","[mvu_plot]人物-冥界-续灯观","[mvu_plot]人物-冥界-百骸山","[mvu_plot]人物-冥界-归尘台","[mvu_plot]人物-冥界-苔庭院","[mvu_plot]人物-冥界-阴都与驿野","[mvu_plot]人物-冥界-苇汀联埠","[mvu_plot]人物-冥界-百坊与青苔","[mvu_plot]人物-冥界-归灯集与独立人物","➤人物信息-end","➤NSFW-start","[mvu_plot][NSFW]基础指导","[mvu_plot][NSFW]单人","[mvu_plot][NSFW]多人","[mvu_plot][NSFW]性器信息","➤NSFW-end","[mvu_plot]灵感库-日常","[mvu_plot]灵感库-城镇","[mvu_plot]灵感库-秘境","➤规则-start","[核心系数总表]","[随机池]","[状态规则]","[角色生成规则]","[物品功法生成规则]","[任务与事件规则]","[领悟规则]","[修为获取规则]","[突破规则]","[时间推进规则]","[轮回转生规则]","[战斗规则]","[非战斗判定规则]","[生产制作规则]","[compliance]","➤规则-end","[事件]五毒教-日常","[事件]萝武门-日常","[事件]广寒宫-日常","[事件]琉璃丹宗-日常","[事件]五毒教-梦茧","[事件]五毒教-圣女","[事件]散修-残简之秘","[事件]开局-广寒宫-双鱼佩引","[事件]开局-五毒教-万毒祖窟","[事件]开局-萝武门-女娲遗石","[事件]开局-魔剑-煞中初醒","[事件]开局-散修-劫后余途","[事件]开局-萝武门-溯光寻亲","[事件]开局-琉璃丹宗-尝百草","[事件]开局-广寒宫-冰棺遗民","[事件]开局-散修-问道之始","[事件]开局-散修-客店残图","[事件]开局-凡人-续根机缘","[事件]开局-凡人-红尘辞别","[事件]开局-合欢宗-百艳录","[事件]开局-合欢宗-医心问诊","[事件]开局-散修-法宝初醒","[事件]开局-散修-仙子诱宠","[事件]开局-散修-洞府遗珍","[事件]开局-散修-守兽相候","[事件]开局-合欢宗-双头龙生灵","[事件]开局-合欢宗-古府秘塞","[initvar]变量初始化默认禁用","[mvu_plot]变量输出列表（额外API开）","[mvu_update]变量更新规则","变量输出列表（随主AI输出开）","[mvu_update]变量输出列表（额外API开）","[mvu_update]变量输出格式（随主AI输出开）","[mvu_update]变量输出格式（额外API开）","[mvu_update]变量格式强调","[公共]统一剧情调度"]);
+const decision = plotRuntime.dispatchPlots(snapshot, '', plotRuntime.registeredPlots, plotRuntime.registeredDaily, ["➤背景设定-start","世界设定-世界观","世界设定-五行生克","世界设定-生命种族","世界设定-修为境界","世界设定-经济系统","世界设定-伦理","世界设定-灵根与体质","世界设定-物品功法","世界设定-技艺","➤背景设定-end","➤世界信息-start","世界层级","[mvu_plot]地域-凡界-中原","[mvu_plot]地域-凡界-东土","[mvu_plot]地域-凡界-西域","[mvu_plot]地域-凡界-南疆","[mvu_plot]地域-凡界-北境","[mvu_plot]地域-灵界-沧溟大陆","[mvu_plot]地域-灵界-圣银大陆","[mvu_plot]地域-灵界-星坠大陆","[mvu_plot]地域-灵界-灵境大陆","[mvu_plot]地域-灵界-太初大陆","[mvu_plot]地域-灵界-万兽大陆","[mvu_plot]地域-灵界-殒落大陆","[mvu_plot]地域-冥界","➤世界信息-end","➤人物信息-start","[mvu_plot]人物-北境-千机门","[mvu_plot]人物-北境-南风国","[mvu_plot]人物-北境-沙裔商邦","[mvu_plot]人物-北境-沧澜王朝","[mvu_plot]人物-北境-烬阳城","[mvu_plot]人物-北境-盐镜社","[mvu_plot]人物-北境-聆风斋","[mvu_plot]人物-北境-苍狼汗国","[mvu_plot]人物-北境-血莲密教","[mvu_plot]人物-西域-天玄剑宗","[mvu_plot]人物-西域-拜火坛","[mvu_plot]人物-西域-玉女宗","[mvu_plot]人物-西域-羲皇朝","[mvu_plot]人物-西域-赤焰拜日国","[mvu_plot]人物-西域-青鸟门","[mvu_plot]人物-南疆-万妖盟-潜龙族","[mvu_plot]人物-南疆-万妖盟-落凤族","[mvu_plot]人物-南疆-万妖盟-青丘狐族","[mvu_plot]人物-南疆-五毒教","[mvu_plot]人物-南疆-千形宗","[mvu_plot]人物-南疆-大祀王朝","[mvu_plot]人物-南疆-幽冥府","[mvu_plot]人物-南疆-楚天王朝","[mvu_plot]人物-南疆-湘灵阁","[mvu_plot]人物-东土-临渊城","[mvu_plot]人物-东土-合欢宗","[mvu_plot]人物-东土-天衍楼","[mvu_plot]人物-东土-广寒宫","[mvu_plot]人物-东土-扶桑城","[mvu_plot]人物-东土-琉璃丹宗","[mvu_plot]人物-东土-碧落海族","[mvu_plot]人物-东土-聚仙城","[mvu_plot]人物-东土-蓬莱仙宗","[mvu_plot]人物-中原-中州散修","[mvu_plot]人物-中原-乾元皇室","[mvu_plot]人物-中原-净世军","[mvu_plot]人物-中原-北辰学宫","[mvu_plot]人物-中原-星蚀宗","[mvu_plot]人物-中原-望仙城","[mvu_plot]人物-中原-萝武门","[mvu_plot]人物-中原-通济城","[mvu_plot]人物-中原-镇魔司","[mvu_plot]人物-中原-问道仙宗","[mvu_plot]人物-中原-雾林木灵","[mvu_plot]人物-星坠大陆-曜天神宫","[mvu_plot]人物-星坠大陆-万象学宫","[mvu_plot]人物-星坠大陆-观星司","[mvu_plot]人物-星坠大陆-璇玑天工宗","[mvu_plot]人物-星坠大陆-青岚回春谷","[mvu_plot]人物-星坠大陆-守一台","[mvu_plot]人物-星坠大陆-镜心乐府","[mvu_plot]人物-星坠大陆-观潮舟宗","[mvu_plot]人物-星坠大陆-曜京","[mvu_plot]人物-星坠大陆-九河皇朝","[mvu_plot]人物-星坠大陆-烟水十二城盟","[mvu_plot]人物-星坠大陆-长风牧国","[mvu_plot]人物-星坠大陆-南溟商国","[mvu_plot]人物-星坠大陆-玲珑城","[mvu_plot]人物-圣银大陆-十二柱神庭","[mvu_plot]人物-圣银大陆-明辩学宫","[mvu_plot]人物-圣银大陆-天冠城-飞禽信使盟","[mvu_plot]人物-圣银大陆-天冠城","[mvu_plot]人物-圣银大陆-白垣七城盟","[mvu_plot]人物-圣银大陆-银盾战庭","[mvu_plot]人物-圣银大陆-月桂医谕院","[mvu_plot]人物-圣银大陆-琴浪海邦","[mvu_plot]人物-圣银大陆-千帆城","[mvu_plot]人物-圣银大陆-月桂城-静梦林","[mvu_plot]人物-圣银大陆-柱环城","[mvu_plot]人物-圣银大陆-丰穗田邦","[mvu_plot]人物-圣银大陆-穗冠城-银榄长坡","[mvu_plot]人物-圣银大陆-穗冠城-三谷水表厅","[mvu_plot]人物-圣银大陆-赤陶百工宗","[mvu_plot]人物-圣银大陆-赤陶工城联合","[mvu_plot]人物-圣银大陆-赤陶城","[mvu_plot]人物-圣银大陆-苍角牧盟","[mvu_plot]人物-圣银大陆-逐风城","[mvu_plot]人物-圣银大陆-九艺诗院","[mvu_plot]人物-灵境大陆-百卉仙宫","[mvu_plot]人物-灵境大陆-衡岳石庭","[mvu_plot]人物-灵境大陆-四时观","[mvu_plot]人物-灵境大陆-素问山","[mvu_plot]人物-灵境大陆-绛霞窑宗","[mvu_plot]人物-灵境大陆-听潮水府","[mvu_plot]人物-灵境大陆-芳洲国","[mvu_plot]人物-灵境大陆-白璧诸城","[mvu_plot]人物-灵境大陆-镜泊国","[mvu_plot]人物-灵境大陆-长晴国","[mvu_plot]人物-灵境大陆-养真院","[mvu_plot]人物-灵境大陆-青篁驿","[mvu_plot]人物-灵境大陆-芳津城-织雨坊","[mvu_plot]人物-灵境大陆-花隐集","[mvu_plot]人物-灵境大陆-百香驿","[mvu_plot]人物-灵境大陆-照汀城-镜泊河渡","[mvu_plot]人物-万兽大陆-镇岳山盟","[mvu_plot]人物-万兽大陆-千翎崖","[mvu_plot]人物-万兽大陆-九曲丘","[mvu_plot]人物-万兽大陆-回芳谷","[mvu_plot]人物-万兽大陆-经纬宫","[mvu_plot]人物-万兽大陆-百工巢","[mvu_plot]人物-万兽大陆-伏蜇洞","[mvu_plot]人物-万兽大陆-回澜府","[mvu_plot]人物-万兽大陆-群潮庭","[mvu_plot]人物-万兽大陆-百川国","[mvu_plot]人物-万兽大陆-丹翎崖国","[mvu_plot]人物-万兽大陆-青萝山国","[mvu_plot]人物-万兽大陆-通壤城盟","[mvu_plot]人物-万兽大陆-盐泉驿盟","[mvu_plot]人物-万兽大陆-绮罗国","[mvu_plot]人物-万兽大陆-镜汀城盟","[mvu_plot]人物-万兽大陆-潮生湾盟","[mvu_plot]人物-万兽大陆-暖川集","[mvu_plot]人物-万兽大陆-丹翎城","[mvu_plot]人物-万兽大陆-萝阴城","[mvu_plot]人物-万兽大陆-会川城","[mvu_plot]人物-万兽大陆-冷灯驿","[mvu_plot]人物-万兽大陆-绮罗城","[mvu_plot]人物-万兽大陆-镜汀城","[mvu_plot]人物-万兽大陆-潮生港","[mvu_plot]人物-沧溟大陆-澄珠宫","[mvu_plot]人物-沧溟大陆-明珠城邦盟","[mvu_plot]人物-沧溟大陆-珠阙城","[mvu_plot]人物-沧溟大陆-青绡苑","[mvu_plot]人物-沧溟大陆-青绡海国","[mvu_plot]人物-沧溟大陆-绡根城","[mvu_plot]人物-沧溟大陆-回流天院","[mvu_plot]人物-沧溟大陆-环廊商盟","[mvu_plot]人物-沧溟大陆-环枢城","[mvu_plot]人物-沧溟大陆-寒灯台","[mvu_plot]人物-沧溟大陆-寒镜海国","[mvu_plot]人物-沧溟大陆-暖镜城","[mvu_plot]人物-沧溟大陆-赤炉山","[mvu_plot]人物-沧溟大陆-赤脊诸埠","[mvu_plot]人物-沧溟大陆-赤炉埠","[mvu_plot]人物-沧溟大陆-育海谷","[mvu_plot]人物-沧溟大陆-温苗海国","[mvu_plot]人物-沧溟大陆-温苗城","[mvu_plot]人物-沧溟大陆-听泉院","[mvu_plot]人物-沧溟大陆-栖泉集","[mvu_plot]人物-沧溟大陆-照渊书宫","[mvu_plot]人物-沧溟大陆-幽灯渊国","[mvu_plot]人物-沧溟大陆-幽灯城","[mvu_plot]人物-沧溟大陆-垂天阁","[mvu_plot]人物-沧溟大陆-海门港盟","[mvu_plot]人物-沧溟大陆-双阙港","[mvu_plot]人物-太初大陆-观岳道院","[mvu_plot]人物-太初大陆-承川古国","[mvu_plot]人物-太初大陆-负岳庭","[mvu_plot]人物-太初大陆-赤阶城","[mvu_plot]人物-太初大陆-听澜宗","[mvu_plot]人物-太初大陆-白汀诸城盟","[mvu_plot]人物-太初大陆-濡生谷","[mvu_plot]人物-太初大陆-潮根埠","[mvu_plot]人物-太初大陆-青井镇","[mvu_plot]人物-太初大陆-养火宗","[mvu_plot]人物-太初大陆-陶都","[mvu_plot]人物-太初大陆-长苇泽国","[mvu_plot]人物-太初大陆-万程院","[mvu_plot]人物-太初大陆-大风部盟","[mvu_plot]人物-太初大陆-问源关","[mvu_plot]人物-殒落大陆-遗火小庐","[mvu_plot]人物-殒落大陆-藏息医舍","[mvu_plot]人物-冥界-玄津宫","[mvu_plot]人物-冥界-澄川宗","[mvu_plot]人物-冥界-续灯观","[mvu_plot]人物-冥界-百骸山","[mvu_plot]人物-冥界-归尘台","[mvu_plot]人物-冥界-苔庭院","[mvu_plot]人物-冥界-阴都与驿野","[mvu_plot]人物-冥界-苇汀联埠","[mvu_plot]人物-冥界-百坊与青苔","[mvu_plot]人物-冥界-归灯集与独立人物","[mvu_plot]地域-地球","[mvu_plot]地球版凡界简述","[mvu_plot]人物-地球-中国","[mvu_plot]人物-地球-欧盟","[mvu_plot]人物-地球-英美","[mvu_plot]人物-地球-日本","[mvu_plot]人物-地球-俄罗斯","[mvu_plot]人物-地球-以色列","[mvu_plot]人物-地球-中东","[mvu_plot]人物-地球-印度","[mvu_plot]人物-地球-非洲","➤人物信息-end","➤NSFW-start","[mvu_plot][NSFW]基础指导","[mvu_plot][NSFW]单人","[mvu_plot][NSFW]多人","[mvu_plot][NSFW]性器信息","➤NSFW-end","[mvu_plot]灵感库-日常","[mvu_plot]灵感库-城镇","[mvu_plot]灵感库-秘境","➤规则-start","[核心系数总表]","[随机池]","[状态规则]","[角色生成规则]","[物品功法生成规则]","[任务与事件规则]","[领悟规则]","[修为获取规则]","[突破规则]","[时间推进规则]","[轮回转生规则]","[战斗规则]","[非战斗判定规则]","[生产制作规则]","[compliance]","➤规则-end","[事件]五毒教-日常","[事件]萝武门-日常","[事件]广寒宫-日常","[事件]琉璃丹宗-日常","[事件]五毒教-梦茧","[事件]五毒教-圣女","[事件]散修-残简之秘","[事件]开局-广寒宫-双鱼佩引","[事件]开局-五毒教-万毒祖窟","[事件]开局-萝武门-女娲遗石","[事件]开局-魔剑-煞中初醒","[事件]开局-散修-劫后余途","[事件]开局-萝武门-溯光寻亲","[事件]开局-琉璃丹宗-尝百草","[事件]开局-广寒宫-冰棺遗民","[事件]开局-散修-问道之始","[事件]开局-散修-客店残图","[事件]开局-凡人-续根机缘","[事件]开局-凡人-红尘辞别","[事件]开局-合欢宗-百艳录","[事件]开局-合欢宗-医心问诊","[事件]开局-散修-法宝初醒","[事件]开局-散修-仙子诱宠","[事件]开局-散修-洞府遗珍","[事件]开局-散修-守兽相候","[事件]开局-合欢宗-双头龙生灵","[事件]开局-合欢宗-古府秘塞","[事件]天玄剑宗-日常","[事件]西域-天玄问剑照初心","[事件]西域-葬剑残歌问旧锋","[事件]西域-承天剑台照锋芒","[事件]西域-沙陵铜令换班客","[事件]西域-雪山玉女沙海见闻","[事件]西域-玉女寒麓解心霜","[事件]西域-圣火沉日溯古殿","[事件]西域-青鸟玉山问神柱","[事件]西域-菩提舍利镇蜃楼","[事件]千机门-日常","[事件]北境-烬阳辨丹问真价","[事件]北境-极光辨影寻同归","[事件]北境-归墟刀痕止步录","[事件]北境-星陨旧契照库门","[事件]北境-烬阳锦绣坊市见闻","[事件]北境-聆风锦绣辩商契","[事件]北境-千骨血池断密祭","[事件]北境-玄龟海宫溯鲲渊","[事件]北境-蜃楼盐泽寻古商","[事件]中原-通济城见闻","[事件]中原-北辰问学济民生","[事件]中原-镇魔错名寻真凶","[事件]中原-试玉照心知所止","[事件]中原-七曜古历辨真星","[事件]中原-望仙城坊市见闻","[事件]中原-问道林下辩古阵","[事件]中原-窥天残台断星蚀","[事件]中原-大禹故渎定皇脉","[事件]中原-沉雾百花解痴心","[事件]东土-临渊海市拾珍","[事件]东土-天衍榜下藏暗局","[事件]东土-龙筋镇魔问贪心","[事件]东土-太初梦海照真我","[事件]东土-古炉丹香争绝丹","[事件]东土-蓬莱聚仙海岛见闻","[事件]东土-蓬莱三岛问仙路","[事件]东土-日浴金渊护扶桑","[事件]东土-碧落镇水定古堰","[事件]东土-孢光丹隐寻古方","[事件]湘灵阁-日常","[事件]南疆-桃源一梦换浮生","[事件]南疆-朝祖荣光藏噬魂","[事件]南疆-沉郢九歌抢残简","[事件]南疆-猩红血莲断残劫","[事件]南疆-翠玉千形山城见闻","[事件]南疆-幽冥永恒探九幽","[事件]南疆-龙潜凤栖定妖盟","[事件]南疆-百草幽潭破畸变","[事件]南疆-女娲止水镇鸿蒙","[initvar]变量初始化默认禁用","[mvu_plot]变量输出列表（额外API开）","[mvu_update]变量更新规则","变量输出列表（随主AI输出开）","[mvu_update]变量输出列表（额外API开）","[mvu_update]变量输出格式（随主AI输出开）","[mvu_update]变量输出格式（额外API开）","[mvu_update]变量格式强调","[公共]统一剧情调度"]);
 for (const issue of decision.diagnostics) console.warn('[统一剧情调度] '+issue);
 _%><%- JSON.stringify(decision) %>
