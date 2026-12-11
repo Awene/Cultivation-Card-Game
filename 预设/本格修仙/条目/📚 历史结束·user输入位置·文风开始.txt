@@ -1,0 +1,12 @@
+
+<|命定_历史结束|>
+
+Recorder: ${此回复将在后续生成}
+
+</historical_record>
+
+{{#if {{getvar::本轮场外讨论}}}}
+<narrative_reference kind="writing">
+以下文风、对白与字数要求适用于剧情文本；场外回答可分析或修改它们，试写片段按 Participant 指定范围采用。
+{{/if}}<writing_guidance>
+创作时遵循以下基调与文风:

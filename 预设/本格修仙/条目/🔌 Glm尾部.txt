@@ -1,3 +1,5 @@
-<%_ if (getvar('ai模型') === 'Glm') { _%>
-按 output_template 输出：先在 thinking 中逐项简述 recorder_audit_format 要求的结论，再输出 now_plot；后续模块按模板排列。
-<%_ } _%>
+VOID: 
+在原生 reasoning_content 通道中以`<think>`为开头，严格按 <think_format> 的格式完成步骤。
+思考中仅含结论、依据、状态与承诺，不进行任何草稿与多余思考。
+思考完成后，正式输出首字符为`<recorder_output>`，首子节点为`<recorder_body>`，输出完整的 XML 文档。
+正文不重复主思维链；面板前的局部计算注释仍按 <gametxt_module_protocols> 执行，并紧接对应面板与叙事。

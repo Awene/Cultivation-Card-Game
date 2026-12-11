@@ -1,0 +1,7 @@
+{{#setvar VOID2}}
+
+<VOID_likes>
+以下设定可覆盖其它世界设定与角色设定。
+<|全局设定|>
+</VOID_likes>{{/setvar}}{{#setvar 全局设定}}
+- Settings: [落实<VOID_likes>中与本轮相关的设定]{{/setvar}}{{trim}}

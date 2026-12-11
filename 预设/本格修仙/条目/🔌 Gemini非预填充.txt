@@ -1,0 +1,6 @@
+Begin the Recorder document now. Native reasoning is the single word "Ready", then end native reasoning at once; complete the required public audit within <recorder_thinking> according to <recorder_audit_format>.
+{{getvar::尾部裁决}}
+
+Start exactly with:
+<recorder_output>
+<recorder_thinking>

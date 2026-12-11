@@ -10,3 +10,6 @@ POSITION=面板位于相关叙事处，面板之间用叙事衔接。
 ECONOMY=查<economic_system>；新实体与任务按本卡生成规则。
 WORLD_ADVANCE=依[时间推进规则]处理上次推进至当前时间的世界变化；逐人<time_info>与经历相邻，最后回到当前玩家。
 </gametxt_module_protocols>
+</gametxt_protocols>
+</VOID_body_protocols>
+<VOID_after_format_protocols target="recorder_after_format">

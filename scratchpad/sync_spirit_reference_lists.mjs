@@ -43,7 +43,7 @@ for(const r of regions){
 function merge(path,newRows){
   const old=parseCSV(read(path));return patch(path,csv([old[0],...old.slice(1).filter(row=>!regions.includes(row[0])),...newRows]));
 }
-let out=merge('Doc/宗门设定清单.csv',sectRows)+merge('Doc/秘境清单.csv',secretRows);
-out+=patch('Doc/灵界凡国设定清单.csv',csv([['大陆','凡国名称','疆域位置','都城或中心','庇护关系','已有人设角色','境界与权力边界','制度与生活摘要','来源蓝图'],...countryRows]));
+let out=merge('Doc/世界书设定相关/宗门设定清单.csv',sectRows)+merge('Doc/世界书设定相关/秘境清单.csv',secretRows);
+out+=patch('Doc/世界书设定相关/灵界凡国设定清单.csv',csv([['大陆','凡国名称','疆域位置','都城或中心','庇护关系','已有人设角色','境界与权力边界','制度与生活摘要','来源蓝图'],...countryRows]));
 if(process.argv.includes('--inspect'))console.log(JSON.stringify({sects:sectRows.length,secrets:secretRows.length,countries:countryRows.length,emptySectFields:sectRows.filter(r=>!r[3]||!r[6]||!r[7]).map(r=>({region:r[0],name:r[1],location:r[3],intro:r[6],idea:r[7]})),countriesMissing:countryRows.filter(r=>r[4].startsWith('详见')).map(r=>r.slice(0,2))},null,2));
 else process.stdout.write('*** Begin Patch\n'+out+'*** End Patch\n');

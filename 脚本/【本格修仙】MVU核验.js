@@ -1,20 +1,72 @@
 // BEGIN CULTIVATION_TASKS (源: 前端 util/cultivation-tasks.js)
-/** 将旧任务字典迁移为管理字段 + 条目；不修改输入，也不重发奖励。 @param {any} input @returns {any} */
-function normalizeTasks(input) {
-  const record = value => value && typeof value === 'object' && !Array.isArray(value);
-  const source = record(input) ? input : {};
-  const entries = Object.fromEntries(Object.entries(source).filter(([key, value]) =>
-    !['聚焦任务', '已完成任务', '条目'].includes(key) && record(value)));
-  if (record(source.条目)) Object.assign(entries, source.条目);
-  const completed = Array.isArray(source.已完成任务)
-    ? [...new Set(source.已完成任务.filter(name => typeof name === 'string').map(name => name.trim()).filter(Boolean))]
-    : [];
-  const focused = typeof source.聚焦任务 === 'string' ? source.聚焦任务.trim() : '';
-  return {
-    聚焦任务: focused && Object.hasOwn(entries, focused) ? focused : null,
-    已完成任务: completed,
-    条目: entries,
+/** 统一楼层中的历练字典。旧委托的追踪与结案记录独立于剧情事件归档。 */
+function normalizeTasks(state) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return state;
+  const entries = Object.create(null);
+  const safeName = name => typeof name === 'string' && name.trim() && !['__proto__', 'constructor', 'prototype'].includes(name.trim());
+  const decode = value => {
+    if (typeof value === 'string' && /^[{[]/.test(value.trim())) {
+      try { return JSON.parse(value); } catch { /* 保留纯文字进展 */ }
+    }
+    return value;
   };
+  const legacy = decode(state.任务);
+  const eventInput = decode(state.事件);
+  const event = eventInput && typeof eventInput === 'object' && !Array.isArray(eventInput) ? { ...eventInput } : {};
+  for (const key of ['标题', '阶段']) {
+    if (event[key] != null && typeof event[key] !== 'string') event[key] = '';
+    if (event[key] === null) delete event[key];
+  }
+  if (Object.hasOwn(event, '进度')) {
+    const progress = decode(event.进度);
+    if (progress && typeof progress === 'object' && !Array.isArray(progress)) event.进度 = progress;
+    else delete event.进度;
+  }
+  function collect(input, legacyRoot = false) {
+    const source = decode(input);
+    if (!source || typeof source !== 'object') return;
+    for (const [key, value] of Object.entries(source)) {
+      if (legacyRoot && ['聚焦任务', '已完成任务', '条目'].includes(key)) continue;
+      const item = decode(value);
+      const name = Array.isArray(source) ? item?.名称 ?? item?.任务名 ?? item?.标题 : key;
+      if (!safeName(name)) continue;
+      const fields = typeof item === 'string' ? { 进展: item } : item;
+      if (!fields || typeof fields !== 'object' || Array.isArray(fields)) continue;
+      const title = name.trim();
+      entries[title] = { ...entries[title], ...fields };
+    }
+    if (legacyRoot) collect(source.条目);
+  }
+  collect(legacy, true);
+  const current = decode(state.历练);
+  // AI 偶尔沿用旧包装。真正名为“条目”的历练仍按普通条目处理。
+  const wrapped = current?.条目 && typeof current.条目 === 'object'
+    && !['状态', '类别', '目标', '进展', '当前节点'].some(key => Object.hasOwn(current.条目, key))
+    && Object.values(current.条目).every(item => item && typeof item === 'object');
+  collect(current, Boolean(wrapped));
+  for (const task of Object.values(entries)) {
+    task.类别 = task.类别 === '剧情' || (task.类别 !== '委托' && (task.当前节点 || task.幕次 || task.阶段)) ? '剧情' : '委托';
+    for (const key of ['进展', '目标', '奖励', '交付', '委托方', '难度', '当前节点', '阶段', '幕次', '分支', '局势', '契机', '焦点', '紧迫', '牵涉', '推进线索']) {
+      const value = task[key];
+      if (Array.isArray(value)) task[key] = value.map(item => typeof item === 'object' ? JSON.stringify(item) : String(item)).join('；');
+      else if (value && typeof value === 'object') task[key] = JSON.stringify(value);
+    }
+    const aliases = { 待交付: '待结算', 待选择: '待抉择' };
+    const rawStatus = String(task.状态 ?? '').trim();
+    const status = Object.hasOwn(aliases, rawStatus) ? aliases[rawStatus] : rawStatus;
+    task.状态 = ['待结算', '待平息', '待抉择'].includes(status) ? status : '进行中';
+    if (task.本幕进行中 != null) task.本幕进行中 = /^(true|1|是|进行中)$/i.test(String(task.本幕进行中).trim());
+  }
+  const names = input => {
+    const value = decode(input);
+    return (Array.isArray(value) ? value : typeof value === 'string' ? [value] : [])
+      .filter(safeName).map(name => name.trim());
+  };
+  event.已完成任务 = [...new Set([...names(legacy?.已完成任务), ...names(event.已完成任务)])];
+  const focus = event.聚焦任务 === undefined ? legacy?.聚焦任务 : event.聚焦任务;
+  event.聚焦任务 = safeName(focus) && Object.hasOwn(entries, focus.trim()) ? focus.trim() : null;
+  const { 任务, ...rest } = state;
+  return { ...rest, 历练: entries, 事件: event };
 }
 // END CULTIVATION_TASKS
 
@@ -32,7 +84,7 @@ function normalizeTasks(input) {
  * - 男性/其他性别:不随机(性器保持空,玩家可在状态栏编辑模式自填)。
  * - 幂等:仅当某角色 性器 为空时才填,已填/玩家改过的不动。
  * - AI 只读不更新:该字段由本脚本写入,并已从常规变量输出中剔除,仅 NSFW 基础指导开启时经专属条目发给 AI。
- * 名器库(POOL)由 Doc/名器特征表.csv + 名器五行映射表.csv 生成。
+ * 名器库(POOL)由 Doc/世界书设定相关/名器特征表.csv + 名器五行映射表.csv 生成。
  */
 (function () {
   "use strict";
@@ -371,6 +423,12 @@ function normalizeCalendarState(input) {
         : ['聚焦任务', '已完成任务'].includes(key) ? value : convertTask(value),
     ]));
   }
+  if (input.历练 && typeof input.历练 === 'object') result.历练 = mapRecords(input.历练, task => {
+    if (!task || typeof task !== 'object') return task;
+    const entry = { ...task };
+    for (const field of ['截止时间', '触发时间']) if (entry[field] != null) entry[field] = normalizeOptional(entry[field]);
+    return entry;
+  });
   if (input.固定资产) result.固定资产 = mapRecords(input.固定资产, raw => {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
     const asset = { ...raw };
@@ -388,9 +446,9 @@ function normalizeCalendarState(input) {
 
   function verifyStatData(sd) {
     if (!sd || typeof sd !== "object") return false;
-    const normalized = normalizeCalendarState(sd);
+    const normalized = normalizeTasks(normalizeCalendarState(sd));
     const calendarChanged = !_.isEqual(sd, normalized);
-    if (calendarChanged) Object.assign(sd, normalized);
+    if (calendarChanged) { Object.assign(sd, normalized); delete sd.任务; }
     const rawYear = finiteNumber(sd.时间 && sd.时间.年);
     const currentYear = rawYear == null ? null : Math.trunc(rawYear);
     let changed = verifyCharacter(sd, currentYear) || calendarChanged;
@@ -415,11 +473,6 @@ function normalizeCalendarState(input) {
       /^(子|丑|寅|卯|辰|巳|午|未|申|酉|戌|亥)时$/.test(worldTime.时辰);
     if (_.isEmpty(sd.传闻.上次世界推进时间点) && timeIsValid) {
       sd.传闻.上次世界推进时间点 = { 年: Number(worldTime.年), 月: Number(worldTime.月), 日: Number(worldTime.日), 时辰: worldTime.时辰 };
-      changed = true;
-    }
-    const tasks = normalizeTasks(sd.任务);
-    if (!_.isEqual(tasks, sd.任务)) {
-      sd.任务 = tasks;
       changed = true;
     }
     if (!sd.修炼进度 || typeof sd.修炼进度 !== "object") sd.修炼进度 = {};

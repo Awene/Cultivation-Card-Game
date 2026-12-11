@@ -1,0 +1,18 @@
+<|命定_资料结束|>
+</VOID_world>
+{{#if {{getvar::本轮场外讨论}}}}Recorder: 以下资料与前文供本轮分析和讨论。{{else}}Recorder: 我已经明白了本轮世界的基本信息，我需要记住接下来的规则要求以及过往剧情{{/if}}
+
+<VOID_reference>
+<|命定_参考区|>
+</VOID_reference>
+
+<VOID_memory>
+<|命定_记忆区|>
+</VOID_memory>
+
+<historical_record>
+
+
+[Start]
+
+<|命定_历史开始|>

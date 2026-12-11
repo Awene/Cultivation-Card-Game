@@ -1,1 +1,7 @@
-{{setvar::推进规划::OUTLINE; 按玩家大纲顺序展开；结果仍依规则裁决。}}
+{{#setvar 推进规划}}
+- 3_Plot Plan (INPUT_OUTLINE):
+  SKIP→仅写SKIPPED并结束本项；PREFIX/NORMAL→填写以下字段，PREFIX限入口前:
+  - METHOD=[将裁决后的输入按原顺序逐项展开；FAIL呈现受阻，PENDING待条件成立，LAPSED不再展开，期望效果交协议裁决，越权事实不采信；只补场景、过渡、NPC回应与直接后果，不另加主要事件、目标或决定]
+  - PLAN=[本轮可呈现U#及展开重点｜必要连接｜停点；专用流程的结果不在此预定]
+  - HANDOFF=[承接Protocol Gate；或NONE|COMBAT|CRAFT及新入口依据；入口后停止规划]
+  - RULE=[呈现服从转述模式、内在写法服从基调；禁替<user>追加重大或不可逆决定；<user>新增言行的权限以<actor_control>为准，衔接、跳时与省略不扩大该权限]{{/setvar}}{{trim}}

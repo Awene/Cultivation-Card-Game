@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { renderPreset, assemblePreview, profiles } from '../预设/本格修仙/模拟预设效果.mjs';
-import { compactPromptWhitespace } from '../预设/本格修仙/脚本/消息分区.js';
+import { renderPreset, assemblePreview, profiles } from '../备份/本格修仙预设-Prime2.4.2迁移前-20261210/模拟预设效果.mjs';
+import { compactPromptWhitespace } from '../备份/本格修仙预设-Prime2.4.2迁移前-20261210/脚本/消息分区.js';
 
 assert.equal(compactPromptWhitespace('a\n\n \n\n  b'), 'a\n\n  b');
 const fenced = '```yaml\na: |\n  one\n\n\n  two\n```';

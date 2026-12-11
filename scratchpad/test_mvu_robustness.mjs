@@ -93,7 +93,7 @@ const commands = [
 preprocess(variables, commands);
 
 assert.deepEqual(variables.stat_data.物品, {}, "缺失的物品父容器应恢复");
-assert.deepEqual(variables.stat_data.事件, { 开启: false, 标题: "", 阶段: "", 已完成事件: [] });
+assert.deepEqual(variables.stat_data.事件, { 开启: false, 标题: "", 阶段: "", 已完成事件: [], 聚焦任务: null, 已完成任务: [], 聚焦模式: "自动" });
 assert.equal(variables.stat_data.灵石, 42, "已有玩家数值不得被默认值覆盖");
 assert.deepEqual(variables.stat_data.自定义旧字段, { 保留: true }, "旧版扩展字段不得被删除");
 assert.equal(commands.length, 4, "未知顶级字段与不存在的删除应被忽略");

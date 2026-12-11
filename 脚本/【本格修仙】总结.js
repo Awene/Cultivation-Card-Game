@@ -80,6 +80,24 @@ function errorCatched(fn, rethrow = false) {
 }
 
 let summaryChatEpoch = 0;
+let changingSummaryBinding = false;
+let summaryWrites = Promise.resolve();
+function queueSummaryWrite(operation) {
+  const next = summaryWrites.then(operation);
+  summaryWrites = next.catch(() => {});
+  return next;
+}
+async function changeSummaryBinding(operation) {
+  if (changingSummaryBinding) throw new Error('正在变更总结世界书，请稍候。');
+  const checkContext = captureSummaryContext();
+  changingSummaryBinding = true;
+  try {
+    await summaryWrites;
+    checkContext();
+    summaryChatEpoch++;
+    return await operation();
+  } finally { changingSummaryBinding = false; }
+}
 let summaryChatId = SillyTavern.getCurrentChatId();
 function captureSummaryContext() {
   const epoch = summaryChatEpoch;
@@ -93,7 +111,18 @@ function captureSummaryContext() {
   };
 }
 
+function isGeminiInputBlock(value) {
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (/^blockReason:[ \t]*PROHIBITED_CONTENT(?:\s+blockReasonMessage:[ \t]*[^\r\n]*)?$/i.test(text)) return true;
+    if (!text.startsWith('{')) return false;
+    try { value = JSON.parse(text); } catch { return false; }
+  }
+  return value?.promptFeedback?.blockReason === 'PROHIBITED_CONTENT' && !value.candidates?.length;
+}
+
 function validateSummaryContent(value) {
+  if (isGeminiInputBlock(value)) throw new Error('总结请求被渠道拦截，未生成总结。');
   const text = typeof value === 'string' ? value.trim() : '';
   if (!text) throw new Error('总结内容为空，未保存');
   // 只识别明确的服务错误响应，不对剧情内容作语义猜测。
@@ -866,7 +895,7 @@ const getRawMessages = errorCatched(async (startFloor, endFloor) => {
     hide_state: 'all',
     include_swipes: false,
   });
-  return msgs.map((m) => ({
+  return msgs.filter(m => m.role !== 'assistant' || !isGeminiInputBlock(m.message)).map((m) => ({
     id: m.message_id,
     role: m.role,
     name: m.name,
@@ -1098,7 +1127,7 @@ const callSummaryApi = errorCatched(
       try {
         const result = await generateRawFn(config);
         checkContext();
-        return result ? String(result).trim() : '';
+        return validateSummaryContent(result);
       } catch (e) {
         const status = extractHttpStatus(e);
         const statusInfo = status ? ` [HTTP ${status}]` : '';
@@ -1138,12 +1167,13 @@ const callSummaryApi = errorCatched(
       }
       const resultData = await response.json();
       checkContext();
+      if (isGeminiInputBlock(resultData)) throw new Error('总结请求被渠道拦截，未生成总结。');
       if (
         resultData &&
         Array.isArray(resultData.results) &&
         resultData.results.length > 0
       ) {
-        return String(resultData.results[0].text).trim();
+        return validateSummaryContent(resultData.results[0].text);
       }
       return '';
     } catch (error) {
@@ -1224,7 +1254,7 @@ const callMegaSummaryApi = errorCatched(
       try {
         const result = await generateRawFn(config);
         checkContext();
-        return result ? String(result).trim() : '';
+        return validateSummaryContent(result);
       } catch (e) {
         const status = extractHttpStatus(e);
         const statusInfo = status ? ` [HTTP ${status}]` : '';
@@ -1264,12 +1294,13 @@ const callMegaSummaryApi = errorCatched(
       }
       const resultData = await response.json();
       checkContext();
+      if (isGeminiInputBlock(resultData)) throw new Error('总结请求被渠道拦截，未生成总结。');
       if (
         resultData &&
         Array.isArray(resultData.results) &&
         resultData.results.length > 0
       ) {
-        return String(resultData.results[0].text).trim();
+        return validateSummaryContent(resultData.results[0].text);
       }
       return '';
     } catch (error) {
@@ -1375,7 +1406,7 @@ const writeChatWorldbookBinding = (name) => {
     insertOrAssignVariables({ [CONFIG.CHAT_WB_VAR_KEY]: name || '' }, { type: 'chat' });
     _cachedChatWbName = name || null;
   } catch (e) {
-    console.warn('写入聊天世界书绑定失败:', e);
+    throw new Error('写入聊天世界书绑定失败', { cause: e });
   }
 };
 
@@ -1384,7 +1415,7 @@ const clearChatWorldbookBinding = () => {
     insertOrAssignVariables({ [CONFIG.CHAT_WB_VAR_KEY]: '' }, { type: 'chat' });
     _cachedChatWbName = null;
   } catch (e) {
-    console.warn('清除聊天世界书绑定失败:', e);
+    throw new Error('清除聊天世界书绑定失败', { cause: e });
   }
 };
 
@@ -1425,6 +1456,7 @@ const bindWorldbookToChat = errorCatched(async (name) => {
 }, true);
 
 const unbindWorldbookFromChat = errorCatched(async () => {
+  const checkContext = captureSummaryContext();
   const name = getActiveWorldbookName();
   if (!name) return;
   if (
@@ -1436,8 +1468,9 @@ const unbindWorldbookFromChat = errorCatched(async () => {
       await rebindGlobalWorldbooks(globalNames.filter((n) => n !== name));
     }
   }
+  checkContext();
   clearChatWorldbookBinding();
-});
+}, true);
 
 // ---- 聊天切换处理 ----
 
@@ -1506,51 +1539,59 @@ const migrateOldWorldbookName = errorCatched(async () => {
 
 const migrateWorldbookEntries = errorCatched(async (oldName, newName) => {
   if (oldName === newName) return;
+  const checkContext = captureSummaryContext();
+  if (getActiveWorldbookName() !== oldName) throw new Error('当前绑定已改变，请重新选择。');
+  const source = await getWorldbook(oldName);
+  checkContext();
+  const isSummary = e => parseSummaryEntryName(e.name) || isMegaSummaryEntry(e.name);
+  const moving = source.filter(isSummary);
+  const snapshots = new Map(moving.map(entry => [entry.name, entry]));
+  if (snapshots.size !== moving.length) throw new Error('源世界书中有同名总结，请先核对。');
   const names = await getWorldbookNames();
+  checkContext();
   if (!names.includes(newName)) {
     await createWorldbook(newName, []);
+    checkContext();
   }
-  if (names.includes(oldName)) {
-    const oldEntries = normalizeWorldbookEntries(await getWorldbook(oldName));
-    const summaryEntries = oldEntries.filter((e) => e && parseSummaryEntryName(e.name));
-    if (summaryEntries.length > 0) {
-      const newEntries = normalizeWorldbookEntries(await getWorldbook(newName));
-      const newByName = new Map(newEntries.map((e) => [e.name, e]));
-      for (const entry of summaryEntries) {
-        newByName.set(entry.name, { ...entry });
-      }
-      await replaceWorldbook(newName, [...newByName.values()]);
-      const remaining = oldEntries.filter((e) => !e || !parseSummaryEntryName(e.name));
-      if (remaining.length === 0) {
-        await deleteWorldbook(oldName);
-        if (
-          typeof getGlobalWorldbookNames === 'function' &&
-          typeof rebindGlobalWorldbooks === 'function'
-        ) {
-          const globalNames = getGlobalWorldbookNames() || [];
-          if (globalNames.includes(oldName)) {
-            await rebindGlobalWorldbooks(globalNames.filter((n) => n !== oldName));
-          }
+  let removeEmptySource = false;
+  if (moving.length) {
+    const copied = await updateWorldbookWith(newName, entries => {
+      checkContext();
+      let nextUid = entries.reduce((max, entry) => Math.max(max, entry.uid), -1) + 1;
+      const merged = [...entries];
+      for (const entry of moving) {
+        const matches = entries.filter(target => target.name === entry.name);
+        if (!matches.length) merged.push({ ...entry, uid: nextUid++ });
+        else if (matches.length !== 1 || !_.isEqual({ ...entry, uid: matches[0].uid }, matches[0])) {
+          throw new Error('目标世界书已有不同的同名条目：' + entry.name);
         }
-      } else {
-        await replaceWorldbook(oldName, remaining);
       }
-      toastr.success(
-        `已将 ${summaryEntries.length} 个总结条目从 "${oldName}" 迁移到 "${newName}"`
-      );
+      return merged;
+    });
+    checkContext();
+    if (!moving.every(entry => copied.some(target => target.name === entry.name && _.isEqual({ ...entry, uid: target.uid }, target)))) {
+      throw new Error('目标世界书写入不完整，已保留源条目。');
     }
+    const remaining = await updateWorldbookWith(oldName, entries => {
+      checkContext();
+      const live = entries.filter(isSummary);
+      if (live.length !== snapshots.size || !live.every(entry => _.isEqual(entry, snapshots.get(entry.name)))) {
+        throw new Error('迁移期间源总结已变化，请核对后重试。');
+      }
+      return entries.filter(entry => !isSummary(entry));
+    });
+    checkContext();
+    removeEmptySource = remaining.length === 0;
   }
-  if (
-    typeof getGlobalWorldbookNames === 'function' &&
-    typeof rebindGlobalWorldbooks === 'function'
-  ) {
-    const globalNames = getGlobalWorldbookNames() || [];
-    if (!globalNames.includes(newName)) {
-      await rebindGlobalWorldbooks([...new Set([...globalNames, newName])]);
-    }
+  if (typeof getGlobalWorldbookNames === 'function' && typeof rebindGlobalWorldbooks === 'function') {
+    const active = getGlobalWorldbookNames().filter(name => name !== oldName);
+    await rebindGlobalWorldbooks([...new Set([...active, newName])]);
+    checkContext();
   }
+  // 大总结来源映射使用聊天变量和条目名称；同一聊天内换绑无需重写映射。
   writeChatWorldbookBinding(newName);
-});
+  if (removeEmptySource && !(await getWorldbook(oldName)).length) await deleteWorldbook(oldName);
+}, true);
 
 // ---- 条目读写 ----
 
@@ -1741,57 +1782,58 @@ const reorderAllSummaryEntries = errorCatched(async () => {
   checkContext();
 }, true);
 
-const upsertSummaryEntryByName = errorCatched(async (entryName, content) => {
+// 生成前记录条目，提交时在世界书更新回调内核对，手改或删除后的旧回复失效。
+async function captureSummaryTarget(entryName, mustExist = false) {
+  if (changingSummaryBinding) throw new Error('正在变更总结世界书，请稍候。');
+  const checkContext = captureSummaryContext();
+  const entries = await getWorldbookEntriesSafe();
+  checkContext();
+  const expected = structuredClone(entries.find(entry => entry.name === entryName));
+  if (mustExist && !expected) throw new Error('原总结条目已删除。');
+  return {
+    checkContext,
+    verify(current) {
+      checkContext();
+      if (!_.isEqual(expected, current)) throw new Error('总结条目已被修改或删除，请核对后重试。');
+    },
+  };
+}
+
+async function writeSummaryEntry(entryName, content, targetGuard) {
+  if (changingSummaryBinding) throw new Error('正在变更总结世界书，请稍候。');
+  targetGuard.checkContext();
   content = validateSummaryContent(content);
   const checkContext = captureSummaryContext();
   await ensureWorldbookExists();
   checkContext();
-  const wbName = getActiveWorldbookName();
-  const entries = await getWorldbookEntriesSafe();
+  const mega = isMegaSummaryEntry(entryName);
+  await updateWorldbookWith(getActiveWorldbookName(), entries => {
+    checkContext();
+    const existing = entries.find(entry => entry.name === entryName);
+    targetGuard.verify(existing);
+    const order = mega ? 1 : buildSummaryOrderMap(entries, entryName).get(entryName);
+    const position = { type: 'at_depth', role: CONFIG.ENTRY_ROLE, depth: mega ? CONFIG.MEGA_SUMMARY_DEPTH : CONFIG.ENTRY_DEPTH, order };
+    if (existing) {
+      Object.assign(existing, { content, enabled: true, position: { ...existing.position, ...position } });
+      if ('disable' in existing) existing.disable = false;
+      if ('disabled' in existing) existing.disabled = false;
+      return entries;
+    }
+    return [...entries, {
+      uid: entries.reduce((max, entry) => Math.max(max, entry.uid), -1) + 1,
+      name: entryName, content, enabled: true, position,
+      strategy: { type: 'constant', keys: [entryName], keys_secondary: { logic: 'and_any', keys: [] }, scan_depth: 'same_as_global' },
+      probability: 100, recursion: { prevent_incoming: true, prevent_outgoing: true, delay_until: null },
+      effect: { sticky: null, cooldown: null, delay: null },
+    }];
+  });
   checkContext();
-  const orderMap = buildSummaryOrderMap(entries, entryName);
-  const order = orderMap.get(entryName) ?? CONFIG.ENTRY_START_ORDER;
-  const existing = entries.find((e) => e && e.name === entryName);
-  if (existing) {
-    await updateWorldbookWith(wbName, (wb) => {
-      checkContext();
-      const arr = normalizeWorldbookEntries(wb);
-      const target = arr.find((e) => e && e.name === entryName);
-      if (target) {
-        target.content = content;
-        target.enabled = true;
-        target.disable = false;
-        if ('disabled' in target) target.disabled = false;
-        applyEntryDepthAndOrder(target, order);
-      }
-      return Array.isArray(wb) ? arr : { ...wb, entries: arr };
-    });
-    checkContext();
-  } else {
-    await createWorldbookEntries(wbName, [
-      {
-        name: entryName,
-        content,
-        enabled: true,
-        strategy: {
-          type: 'constant',
-          keys: [entryName],
-          keys_secondary: { logic: 'and_any', keys: [] },
-          scan_depth: 'same_as_global',
-        },
-        position: {
-          type: 'at_depth',
-          role: CONFIG.ENTRY_ROLE,
-          depth: CONFIG.ENTRY_DEPTH,
-          order,
-        },
-        probability: 100,
-        recursion: { prevent_incoming: true, prevent_outgoing: true, delay_until: null },
-        effect: { sticky: null, cooldown: null, delay: null },
-      },
-    ]);
-    checkContext();
-  }
+}
+
+const upsertSummaryEntryByName = errorCatched(async (entryName, content, targetGuard) => {
+  const checkContext = captureSummaryContext();
+  await writeSummaryEntry(entryName, content, targetGuard);
+  checkContext();
   await reorderAllSummaryEntries();
   checkContext();
   const settings = getSettings();
@@ -1867,97 +1909,10 @@ const getSummaryContentsBefore = errorCatched(async (entryName) => {
 
 // ---- 大总结条目管理 ----
 
-const upsertMegaSummaryEntry = errorCatched(async (entryName, content, summaryNames) => {
-  content = validateSummaryContent(content);
+const upsertMegaSummaryEntry = errorCatched(async (entryName, content, summaryNames, targetGuard) => {
   const checkContext = captureSummaryContext();
-  await ensureWorldbookExists();
+  await writeSummaryEntry(entryName, content, targetGuard);
   checkContext();
-  const wbName = getActiveWorldbookName();
-  const entries = await getWorldbookEntriesSafe();
-  checkContext();
-  
-  // 计算大总结条目的 order（从1开始）
-  const megaEntries = entries
-    .filter((e) => e && isMegaSummaryEntry(e.name))
-    .sort((a, b) => {
-      const aStart = parseMegaSummaryEntryName(a.name)?.start ?? 0;
-      const bStart = parseMegaSummaryEntryName(b.name)?.start ?? 0;
-      return aStart - bStart;
-    });
-  
-  let order = 1;
-  const parsed = parseMegaSummaryEntryName(entryName);
-  if (parsed) {
-    const existingIndex = megaEntries.findIndex((e) => e.name === entryName);
-    if (existingIndex >= 0) {
-      order = existingIndex + 1;
-    } else {
-      // 找到应该插入的位置
-      let insertIndex = 0;
-      for (let i = 0; i < megaEntries.length; i++) {
-        const eStart = parseMegaSummaryEntryName(megaEntries[i].name)?.start ?? 0;
-        if (eStart < parsed.start) {
-          insertIndex = i + 1;
-        }
-      }
-      order = insertIndex + 1;
-    }
-  }
-  
-  const existing = entries.find((e) => e && e.name === entryName);
-  if (existing) {
-    await updateWorldbookWith(wbName, (wb) => {
-      checkContext();
-      const arr = normalizeWorldbookEntries(wb);
-      const target = arr.find((e) => e && e.name === entryName);
-      if (target) {
-        target.content = content;
-        target.enabled = true;
-        target.strategy = {
-          ...(target.strategy && typeof target.strategy === 'object' ? target.strategy : {}),
-          type: 'constant',
-          keys: [entryName],
-          keys_secondary: { logic: 'and_any', keys: [] },
-          scan_depth: 'same_as_global',
-        };
-        target.position = {
-          type: 'at_depth',
-          role: CONFIG.ENTRY_ROLE,
-          depth: CONFIG.MEGA_SUMMARY_DEPTH,
-          order,
-        };
-        target.disable = false;
-        if ('disabled' in target) target.disabled = false;
-      }
-      return Array.isArray(wb) ? arr : { ...wb, entries: arr };
-    });
-    checkContext();
-  } else {
-    await createWorldbookEntries(wbName, [
-      {
-        name: entryName,
-        content,
-        enabled: true,
-        strategy: {
-          type: 'constant',
-          keys: [entryName],
-          keys_secondary: { logic: 'and_any', keys: [] },
-          scan_depth: 'same_as_global',
-        },
-        position: {
-          type: 'at_depth',
-          role: CONFIG.ENTRY_ROLE,
-          depth: CONFIG.MEGA_SUMMARY_DEPTH,
-          order,
-        },
-        probability: 100,
-        recursion: { prevent_incoming: true, prevent_outgoing: true, delay_until: null },
-        effect: { sticky: null, cooldown: null, delay: null },
-      },
-    ]);
-    checkContext();
-  }
-  
   // 保存大总结映射
   await setMegaSummaryMapping(entryName, summaryNames);
   checkContext();
@@ -2445,6 +2400,7 @@ const shouldAutoTrigger = errorCatched(async () => {
 // ---- 执行总结 ----
 
 const startSummaryProcess = errorCatched(async () => {
+  const checkContext = captureSummaryContext();
   const plan = await computeSummaryPlan();
   if (!plan) {
     toastr.warning('当前没有需要总结的楼层。');
@@ -2460,6 +2416,7 @@ const startSummaryProcess = errorCatched(async () => {
     SillyTavern.POPUP_TYPE.CONFIRM
   );
   if (confirm !== SillyTavern.POPUP_RESULT.AFFIRMATIVE) return;
+  checkContext();
   await executeSummary(plan.startFloor, plan.endFloor, plan.entryName, {
     requireReview: true,
   });
@@ -2472,6 +2429,8 @@ const executeSummary = errorCatched(
       `正在生成总结，请稍候...\n总结范围：${startFloor} - ${endFloor} 楼`
     );
     try {
+      const targetGuard = await captureSummaryTarget(entryName);
+      checkContext();
       const params = await buildSummaryPromptParams(startFloor, endFloor);
       checkContext();
       const aiMessage = await callSummaryApi(params);
@@ -2497,7 +2456,7 @@ const executeSummary = errorCatched(
         }
         contentToSave = result;
       }
-      await upsertSummaryEntryByName(entryName, contentToSave);
+      await queueSummaryWrite(() => upsertSummaryEntryByName(entryName, contentToSave, targetGuard));
       checkContext();
       showSummaryHintFor(`总结已生成：${entryName}`, 'success', 3200);
       toastr.success(`总结已保存：${entryName}`);
@@ -2542,6 +2501,8 @@ const regenerateAndReplaceEntry = errorCatched(async (entryName) => {
   if (confirm !== SillyTavern.POPUP_RESULT.AFFIRMATIVE) return;
   showSummaryHint(`正在重新生成条目，请稍候...\n目标条目：${entryName}`);
   try {
+    const targetGuard = await captureSummaryTarget(entryName, true);
+    checkContext();
     const params = await buildRegeneratePromptParams(entryName);
     checkContext();
     const aiMessage = await callSummaryApi(params);
@@ -2563,7 +2524,7 @@ const regenerateAndReplaceEntry = errorCatched(async (entryName) => {
       toastr.info('操作已取消。');
       return;
     }
-    await upsertSummaryEntryByName(entryName, result);
+    await queueSummaryWrite(() => upsertSummaryEntryByName(entryName, result, targetGuard));
     checkContext();
     showSummaryHintFor(`条目已重新生成：${entryName}`, 'success', 3200);
     toastr.success(`已重新生成并替换：${entryName}`);
@@ -2578,6 +2539,7 @@ const regenerateAndReplaceEntry = errorCatched(async (entryName) => {
 // ---- 自动触发 ----
 
 const autoTriggerSummary = errorCatched(async () => {
+  const checkContext = captureSummaryContext();
   const should = await shouldAutoTrigger();
   if (!should) return;
   const settings = getSettings();
@@ -2591,6 +2553,7 @@ const autoTriggerSummary = errorCatched(async () => {
     );
     if (confirm !== SillyTavern.POPUP_RESULT.AFFIRMATIVE) return;
   }
+  checkContext();
   await executeSummary(plan.startFloor, plan.endFloor, plan.entryName, {
     requireReview: false,
   });
@@ -2605,6 +2568,8 @@ const executeMegaSummary = errorCatched(
       `正在生成大总结，请稍候...\n总结条目数：${summaryNames.length}`
     );
     try {
+      const targetGuard = await captureSummaryTarget(entryName);
+      checkContext();
       const params = await buildMegaSummaryPromptParams(summaryNames);
       checkContext();
       const aiMessage = await callMegaSummaryApi(params);
@@ -2632,27 +2597,31 @@ const executeMegaSummary = errorCatched(
       }
       
       // 保存大总结条目
-      await upsertMegaSummaryEntry(entryName, contentToSave, summaryNames);
-      checkContext();
-      
-      // 禁用已被大总结的总结条目
-      const wbName = getActiveWorldbookName();
-      if (wbName) {
-        await updateWorldbookWith(wbName, (wb) => {
-          checkContext();
-          const arr = normalizeWorldbookEntries(wb);
-          for (const summaryName of summaryNames) {
-            const entry = arr.find((e) => e && e.name === summaryName);
-            if (entry) {
-              entry.enabled = false;
-              entry.disable = true;
-            }
-          }
-          return Array.isArray(wb) ? arr : { ...wb, entries: arr };
-        });
+      await queueSummaryWrite(async () => {
+        await upsertMegaSummaryEntry(entryName, contentToSave, summaryNames, targetGuard);
         checkContext();
-      }
-      
+
+        // 禁用已被大总结的总结条目
+        const wbName = getActiveWorldbookName();
+        if (wbName) {
+          await updateWorldbookWith(wbName, (wb) => {
+            checkContext();
+            const arr = normalizeWorldbookEntries(wb);
+            for (const summaryName of summaryNames) {
+              const entry = arr.find((e) => e && e.name === summaryName);
+              if (entry) {
+                entry.enabled = false;
+                entry.disable = true;
+              }
+            }
+            return Array.isArray(wb) ? arr : { ...wb, entries: arr };
+          });
+          checkContext();
+        }
+
+
+      });
+      checkContext();
       showSummaryHintFor(`大总结已生成：${entryName}`, 'success', 3200);
       toastr.success(`大总结已保存：${entryName}`);
     } catch (error) {
@@ -2693,6 +2662,8 @@ const regenerateAndReplaceMegaEntry = errorCatched(async (entryName) => {
   
   showSummaryHint(`正在重新生成大总结条目，请稍候...\n目标条目：${entryName}`);
   try {
+    const targetGuard = await captureSummaryTarget(entryName, true);
+    checkContext();
     const params = await buildRegenerateMegaSummaryPromptParams(entryName);
     checkContext();
     const aiMessage = await callMegaSummaryApi(params);
@@ -2714,7 +2685,7 @@ const regenerateAndReplaceMegaEntry = errorCatched(async (entryName) => {
       toastr.info('操作已取消。');
       return;
     }
-    await upsertMegaSummaryEntry(entryName, result, summaryNames);
+    await queueSummaryWrite(() => upsertMegaSummaryEntry(entryName, result, summaryNames, targetGuard));
     checkContext();
     showSummaryHintFor(`大总结条目已重新生成：${entryName}`, 'success', 3200);
     toastr.success(`已重新生成并替换：${entryName}`);
@@ -3585,6 +3556,7 @@ const resetBlocks = async (overlay, containerId = '#sa-blocks-container', defaul
 };
 
 const viewEditEntry = async (overlay, entryName) => {
+  const targetGuard = await captureSummaryTarget(entryName, true);
   const entries = await getWorldbookEntriesSafe();
   const entry = entries.find((e) => e && e.name === entryName);
   if (!entry) {
@@ -3598,7 +3570,7 @@ const viewEditEntry = async (overlay, entryName) => {
     { rows: 15, wide: true, okButton: '保存修改', cancelButton: '取消' }
   );
   if (result === SillyTavern.POPUP_RESULT.CANCELLED || typeof result !== 'string') return;
-  await upsertSummaryEntryByName(entryName, result);
+  await queueSummaryWrite(() => upsertSummaryEntryByName(entryName, result, targetGuard));
   toastr.success(`已保存条目: ${entryName}`);
   await refreshEntryList(overlay);
   await refreshStatus(overlay);
@@ -4329,7 +4301,7 @@ const bindPanelEvents = (overlay, initialSettings) => {
     if (!name) {
       const autoName = generateDefaultWorldbookName();
       try {
-        await bindWorldbookToChat(autoName);
+        await changeSummaryBinding(() => bindWorldbookToChat(autoName));
         refreshWbBindStatus();
         await loadWbSelect();
         await refreshEntryList(overlay);
@@ -4345,7 +4317,7 @@ const bindPanelEvents = (overlay, initialSettings) => {
       return;
     }
     try {
-      await bindWorldbookToChat(name);
+      await changeSummaryBinding(() => bindWorldbookToChat(name));
       refreshWbBindStatus();
       await loadWbSelect();
       overlay.querySelector('#sa-new-wb-name').value = '';
@@ -4362,6 +4334,7 @@ const bindPanelEvents = (overlay, initialSettings) => {
       toastr.info('当前聊天未绑定世界书');
       return;
     }
+    const checkContext = captureSummaryContext();
     const currentName = getActiveWorldbookName();
     const cfm = await SillyTavern.callGenericPopup(
       `确定要解绑世界书「${escapeHtml(currentName)}」吗？\n解绑后世界书不会被删除，但不再对当前聊天生效。`,
@@ -4369,7 +4342,8 @@ const bindPanelEvents = (overlay, initialSettings) => {
     );
     if (cfm !== SillyTavern.POPUP_RESULT.AFFIRMATIVE) return;
     try {
-      await unbindWorldbookFromChat();
+      checkContext();
+      await changeSummaryBinding(() => unbindWorldbookFromChat());
       refreshWbBindStatus();
       await refreshEntryList(overlay);
       await refreshStatus(overlay);
@@ -4391,6 +4365,7 @@ const bindPanelEvents = (overlay, initialSettings) => {
       toastr.warning('请选择或输入目标世界书名称');
       return;
     }
+    const checkContext = captureSummaryContext();
     const oldName = getActiveWorldbookName();
     if (newName === oldName) {
       toastr.info('目标世界书与当前相同，无需迁移');
@@ -4403,7 +4378,8 @@ const bindPanelEvents = (overlay, initialSettings) => {
     if (cfm !== SillyTavern.POPUP_RESULT.AFFIRMATIVE) return;
     try {
       toastr.info('正在迁移世界书...');
-      await migrateWorldbookEntries(oldName, newName);
+      checkContext();
+      await changeSummaryBinding(() => migrateWorldbookEntries(oldName, newName));
       refreshWbBindStatus();
       await loadWbSelect();
       overlay.querySelector('#sa-new-wb-name').value = '';
@@ -4553,8 +4529,10 @@ eventOn(getButtonEvent(CONFIG.MAIN_BUTTON_NAME), showSettingsPopup);
 eventOn('本格修仙:打开总结', showSettingsPopup);
 
 // 收到新消息时自动检查是否需要触发总结
-eventOn(tavern_events.MESSAGE_RECEIVED, async () => {
+eventOn(tavern_events.MESSAGE_RECEIVED, async id => {
   try {
+    const [message] = getChatMessages(id);
+    if (message?.role === 'assistant' && isGeminiInputBlock(message.message)) return;
     await loadSettings();
     await autoTriggerSummary();
   } catch (e) {

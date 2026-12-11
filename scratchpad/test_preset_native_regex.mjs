@@ -81,8 +81,11 @@ for (const tag of ['think', 'thinking', 'recorder_thinking']) {
   const noSummary = raw.replace(/<summary>[\s\S]*?<\/summary>/, '');
   check(apply(noSummary, 'assistant', 'prompt', 20).includes('BODY_SENTINEL'), `${tag}: no summary never discards old narrative`);
   const display = apply(raw, 'assistant', 'display');
-  check(!display.includes(`<${tag}>`), `${tag}: display converts thought wrapper`);
-  check(display.includes('cot-collapse'), `${tag}: display uses existing folded thought panel`);
+  if (tag === 'recorder_thinking') {
+    check(display.includes('<recorder_thinking>') && !display.includes('cot-collapse'), 'Prime renders new checks once');
+  } else {
+    check(!display.includes(`<${tag}>`) && display.includes('cot-collapse'), 'legacy thought panel');
+  }
   for (const preserved of ['BODY_SENTINEL', 'SUMMARY_SENTINEL', 'OPTION_SENTINEL', 'PATCH_SENTINEL']) {
     check(display.includes(preserved), `${tag}: prompt-only cleanup does not alter display ${preserved}`);
   }
@@ -95,6 +98,11 @@ for (const tag of ['think', 'thinking', 'recorder_thinking']) {
 }
 
 // Disabled/untrusted/other presets must not inherit these transformations.
+const denied = 'blockReason: PROHIBITED_CONTENT\nblockReasonMessage: The prompt could not be submitted.';
+check(apply(denied, 'assistant', 'display').includes('本轮输入被渠道拦截'), 'blocked reply explained in chat');
+check(apply(denied, 'assistant', 'stored') === denied, 'retain original diagnostic');
+check(apply(denied, 'user', 'display') === denied, 'user quoting the diagnostic');
+check(apply('<now_plot>' + denied + '</now_plot>', 'assistant', 'display').includes(denied), 'quoted diagnostic in story');
 settings.preset_allowed_regex.openai = [];
 check(apply(body, 'assistant', 'prompt') === body, 'native regex requires user authorization');
 settings.preset_allowed_regex.openai = [presetName];

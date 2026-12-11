@@ -1,21 +1,73 @@
 import { registerMvuSchema } from "https://testingcf.jsdelivr.net/gh/StageDog/tavern_resource/dist/util/mvu_zod.js";
 // BEGIN CULTIVATION_TASKS (源: 前端 util/cultivation-tasks.js)
-/** 将旧任务字典迁移为管理字段 + 条目；不修改输入，也不重发奖励。 @param {any} input @returns {any} */
-function normalizeTasks(input) {
-  const record = value => value && typeof value === 'object' && !Array.isArray(value);
-  const source = record(input) ? input : {};
-  const entries = Object.fromEntries(Object.entries(source).filter(([key, value]) =>
-    !['聚焦任务', '已完成任务', '条目'].includes(key) && record(value)));
-  if (record(source.条目)) Object.assign(entries, source.条目);
-  const completed = Array.isArray(source.已完成任务)
-    ? [...new Set(source.已完成任务.filter(name => typeof name === 'string').map(name => name.trim()).filter(Boolean))]
-    : [];
-  const focused = typeof source.聚焦任务 === 'string' ? source.聚焦任务.trim() : '';
-  return {
-    聚焦任务: focused && Object.hasOwn(entries, focused) ? focused : null,
-    已完成任务: completed,
-    条目: entries,
+/** 统一楼层中的历练字典。旧委托的追踪与结案记录独立于剧情事件归档。 */
+function normalizeTasks(state) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return state;
+  const entries = Object.create(null);
+  const safeName = name => typeof name === 'string' && name.trim() && !['__proto__', 'constructor', 'prototype'].includes(name.trim());
+  const decode = value => {
+    if (typeof value === 'string' && /^[{[]/.test(value.trim())) {
+      try { return JSON.parse(value); } catch { /* 保留纯文字进展 */ }
+    }
+    return value;
   };
+  const legacy = decode(state.任务);
+  const eventInput = decode(state.事件);
+  const event = eventInput && typeof eventInput === 'object' && !Array.isArray(eventInput) ? { ...eventInput } : {};
+  for (const key of ['标题', '阶段']) {
+    if (event[key] != null && typeof event[key] !== 'string') event[key] = '';
+    if (event[key] === null) delete event[key];
+  }
+  if (Object.hasOwn(event, '进度')) {
+    const progress = decode(event.进度);
+    if (progress && typeof progress === 'object' && !Array.isArray(progress)) event.进度 = progress;
+    else delete event.进度;
+  }
+  function collect(input, legacyRoot = false) {
+    const source = decode(input);
+    if (!source || typeof source !== 'object') return;
+    for (const [key, value] of Object.entries(source)) {
+      if (legacyRoot && ['聚焦任务', '已完成任务', '条目'].includes(key)) continue;
+      const item = decode(value);
+      const name = Array.isArray(source) ? item?.名称 ?? item?.任务名 ?? item?.标题 : key;
+      if (!safeName(name)) continue;
+      const fields = typeof item === 'string' ? { 进展: item } : item;
+      if (!fields || typeof fields !== 'object' || Array.isArray(fields)) continue;
+      const title = name.trim();
+      entries[title] = { ...entries[title], ...fields };
+    }
+    if (legacyRoot) collect(source.条目);
+  }
+  collect(legacy, true);
+  const current = decode(state.历练);
+  // AI 偶尔沿用旧包装。真正名为“条目”的历练仍按普通条目处理。
+  const wrapped = current?.条目 && typeof current.条目 === 'object'
+    && !['状态', '类别', '目标', '进展', '当前节点'].some(key => Object.hasOwn(current.条目, key))
+    && Object.values(current.条目).every(item => item && typeof item === 'object');
+  collect(current, Boolean(wrapped));
+  for (const task of Object.values(entries)) {
+    task.类别 = task.类别 === '剧情' || (task.类别 !== '委托' && (task.当前节点 || task.幕次 || task.阶段)) ? '剧情' : '委托';
+    for (const key of ['进展', '目标', '奖励', '交付', '委托方', '难度', '当前节点', '阶段', '幕次', '分支', '局势', '契机', '焦点', '紧迫', '牵涉', '推进线索']) {
+      const value = task[key];
+      if (Array.isArray(value)) task[key] = value.map(item => typeof item === 'object' ? JSON.stringify(item) : String(item)).join('；');
+      else if (value && typeof value === 'object') task[key] = JSON.stringify(value);
+    }
+    const aliases = { 待交付: '待结算', 待选择: '待抉择' };
+    const rawStatus = String(task.状态 ?? '').trim();
+    const status = Object.hasOwn(aliases, rawStatus) ? aliases[rawStatus] : rawStatus;
+    task.状态 = ['待结算', '待平息', '待抉择'].includes(status) ? status : '进行中';
+    if (task.本幕进行中 != null) task.本幕进行中 = /^(true|1|是|进行中)$/i.test(String(task.本幕进行中).trim());
+  }
+  const names = input => {
+    const value = decode(input);
+    return (Array.isArray(value) ? value : typeof value === 'string' ? [value] : [])
+      .filter(safeName).map(name => name.trim());
+  };
+  event.已完成任务 = [...new Set([...names(legacy?.已完成任务), ...names(event.已完成任务)])];
+  const focus = event.聚焦任务 === undefined ? legacy?.聚焦任务 : event.聚焦任务;
+  event.聚焦任务 = safeName(focus) && Object.hasOwn(entries, focus.trim()) ? focus.trim() : null;
+  const { 任务, ...rest } = state;
+  return { ...rest, 历练: entries, 事件: event };
 }
 // END CULTIVATION_TASKS
 
@@ -116,6 +168,12 @@ function normalizeCalendarState(input) {
         : ['聚焦任务', '已完成任务'].includes(key) ? value : convertTask(value),
     ]));
   }
+  if (input.历练 && typeof input.历练 === 'object') result.历练 = mapRecords(input.历练, task => {
+    if (!task || typeof task !== 'object') return task;
+    const entry = { ...task };
+    for (const field of ['截止时间', '触发时间']) if (entry[field] != null) entry[field] = normalizeOptional(entry[field]);
+    return entry;
+  });
   if (input.固定资产) result.固定资产 = mapRecords(input.固定资产, raw => {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
     const asset = { ...raw };
@@ -992,9 +1050,9 @@ const FixedAssetsSchema = z.preprocess(
 ).prefault({});
 
 // ===== 任务 Schema =====
-// 条目保存未结束任务，已完成任务仅保留名称。
+// 历练按名称保存委托和剧情。
 const TaskSchema = z.object({
-  状态: z.enum(["进行中", "待结算"]).prefault("进行中"),
+  状态: z.enum(['进行中', '待结算', '待平息', '待抉择']).prefault('进行中'),
   委托方: z.preprocess((input) => normalizeLooseString(input, "未知"), z.string()).prefault("未知"),
   难度: z.preprocess((input) => normalizeLooseString(input, "未定"), z.string()).prefault("未定"),
   目标: z.preprocess((input) => normalizeLooseString(input, ""), z.string()).prefault(""),
@@ -1002,12 +1060,21 @@ const TaskSchema = z.object({
   奖励: z.preprocess((input) => normalizeLooseString(input, "无"), z.string()).prefault("无"),
   交付: z.preprocess((input) => normalizeLooseString(input, "无"), z.string()).prefault("无"),
   截止时间: AssetTimeSchema,
+  类别: z.enum(['委托', '剧情']).prefault('委托'),
+  紧迫: z.preprocess(input => normalizeLooseString(input, ''), z.string()).optional(),
+  牵涉: z.preprocess(input => normalizeLooseString(input, ''), z.string()).optional(),
+  焦点: z.preprocess(input => normalizeLooseString(input, ''), z.string()).optional(),
+  阶段: z.preprocess(input => normalizeLooseString(input, ''), z.string()).optional(),
+  分支: z.preprocess(input => normalizeLooseString(input, ''), z.string()).optional(),
+  推进线索: z.preprocess(input => normalizeLooseString(input, ''), z.string()).optional(),
+  当前节点: z.preprocess(input => normalizeLooseString(input, ''), z.string()).optional(),
+  幕次: z.preprocess(input => normalizeLooseString(input, ''), z.string()).optional(),
+  局势: z.preprocess(input => normalizeLooseString(input, ''), z.string()).optional(),
+  契机: z.preprocess(input => normalizeLooseString(input, ''), z.string()).optional(),
+  本幕进行中: z.boolean().optional(),
+  触发时间: AssetTimeSchema.optional(),
 });
-const TasksSchema = z.preprocess(normalizeTasks, z.object({
-  聚焦任务: z.string().nullable().prefault(null),
-  已完成任务: z.array(z.string()).prefault([]),
-  条目: z.record(z.string(), TaskSchema).prefault({}),
-})).prefault({});
+const TasksSchema = z.record(z.string(), TaskSchema).prefault({});
 
 // ===== 剧情事件 Schema =====
 // 事件字段早已存在于初始变量与更新规则中；此前漏注册到主 Schema，导致合法事件命令
@@ -1017,6 +1084,9 @@ const EventSchema = z
     开启: z.preprocess(normalizeBoolean, z.boolean().prefault(false)),
     标题: z.string().prefault(""),
     阶段: z.string().prefault(""),
+    聚焦模式: z.enum(['自动', '手动', '暂停']).catch('自动').prefault('自动'),
+      聚焦任务: z.string().nullable().prefault(null),
+    已完成任务: StringArraySchema,
     已完成事件: StringArraySchema,
     进度: z.record(z.string(), z.unknown()).optional(),
   })
@@ -1048,7 +1118,7 @@ const RumorEntrySchema = z.object({
 });
 
 // ===== 主 Schema (扁平化:基本信息/修炼功法/储物空间 三大类拆掉) =====
-export const Schema = z.preprocess(normalizeCalendarState, z.looseObject({
+export const Schema = z.preprocess(input => normalizeCalendarState(normalizeTasks(input)), z.looseObject({
   // —— 原 基本信息.* ——
   姓名: z.string().prefault("User"),
   寿元: LifespanSchema,
@@ -1062,7 +1132,7 @@ export const Schema = z.preprocess(normalizeCalendarState, z.looseObject({
   技艺: SkillSchema,
   资源池: ResourcePoolSchema,
   固定资产: FixedAssetsSchema,
-  任务: TasksSchema,
+  历练: TasksSchema,
   地点: LocationSchema,
   时间: TimeSchema,
   状态效果: z.record(z.string(), StatusEffectSchema).prefault({}),
@@ -1324,15 +1394,15 @@ function tryParseValue(t) {
 // 全部合法顶级键 (与 Schema z.object 内字段名一致); 任一段命中即认为是真正的根入口
 const ALL_TOP_LEVEL_KEYS = new Set([
   "姓名", "寿元", "种族", "身份", "灵根", "体质", "修炼进度",
-  "性器", "技艺", "资源池", "固定资产", "任务", "地点", "时间", "状态效果", "功法",
+  "性器", "技艺", "资源池", "固定资产", "历练", "地点", "时间", "状态效果", "功法",
   "灵石", "物品", "装备", "傀儡", "灵兽",
   "关系列表", "事件", "传闻",
 ]);
 
 // 这些键在 schema 中只在顶级出现, NPC 子结构、record 内都不含;
 // 出现在路径中段必然是错误嵌套 (例 /状态效果/时间/年).
-const TOP_LEVEL_ONLY_KEYS = new Set(["姓名", "固定资产", "任务", "地点", "时间", "事件", "传闻"]);
-const TOP_LEVEL_KEY_ALIASES = { 资产: "固定资产", 不动产: "固定资产", 产业: "固定资产" };
+const TOP_LEVEL_ONLY_KEYS = new Set(["姓名", "固定资产", "历练", "地点", "时间", "事件", "传闻"]);
+const TOP_LEVEL_KEY_ALIASES = { 任务: "历练", 资产: "固定资产", 不动产: "固定资产", 产业: "固定资产" };
 const FIXED_ASSET_KEY_ALIASES = {
   分类: "类型", 资产类型: "类型",
   声望: "名气",
@@ -1375,7 +1445,7 @@ const TOP_LEVEL_CONTAINER_DEFAULTS = {
     遁速: 10,
   },
   固定资产: {},
-  任务: { 聚焦任务: null, 已完成任务: [], 条目: {} },
+  历练: {},
   地点: { 世界: "凡界", 地域: "中原", 具体地点: "荒野" },
   时间: { 年: 1, 月: 1, 日: 1, 时辰: "午时" },
   状态效果: {},
@@ -1419,7 +1489,10 @@ function fillMissingDefaults(target, defaults) {
 function repairMissingSchemaContainers(variables) {
   const statData = variables?.stat_data;
   if (!isPlainRecord(statData)) return;
-  statData.任务 = normalizeTasks(statData.任务);
+  const migrated = normalizeCalendarState(normalizeTasks(statData));
+  statData.历练 = migrated.历练;
+  statData.事件 = migrated.事件;
+  delete statData.任务;
   // 在增量命令执行前落地旧资产字段迁移，使新路径可以直接更新旧存档。
   const assets = FixedAssetsSchema.safeParse(normalizeCalendarState(statData).固定资产);
   if (assets.success) statData.固定资产 = assets.data;
@@ -1499,10 +1572,14 @@ function fixPath(rawPath) {
   // 先把 AI 常用的资产字段别名改为正式 schema 路径，再进行顶级键识别与截断。
   const likelyRootIndex = segments.findIndex((segment) => ALL_TOP_LEVEL_KEYS.has(segment) || TOP_LEVEL_KEY_ALIASES[segment]);
   if (likelyRootIndex >= 0) {
+    if (segments[likelyRootIndex] === '任务') {
+      if (segments[likelyRootIndex + 1] === '条目') segments.splice(likelyRootIndex + 1, 1);
+      else if (['已完成任务', '聚焦任务'].includes(segments[likelyRootIndex + 1])) segments[likelyRootIndex] = '事件';
+    }
     segments[likelyRootIndex] = TOP_LEVEL_KEY_ALIASES[segments[likelyRootIndex]] ?? segments[likelyRootIndex];
   }
   const assetRootIndex = segments.indexOf("固定资产");
-  if (assetRootIndex >= 0 && segments.length > assetRootIndex + 2) {
+  if (assetRootIndex >= 0 && assetRootIndex === likelyRootIndex && segments.length > assetRootIndex + 2) {
     const fieldIndex = assetRootIndex + 2;
     segments[fieldIndex] = FIXED_ASSET_KEY_ALIASES[segments[fieldIndex]] ?? segments[fieldIndex];
     if (segments[fieldIndex] === "所在地" && segments.length > fieldIndex + 1) {
@@ -1525,17 +1602,14 @@ function fixPath(rawPath) {
 
   // B. 扫描中段是否有 top-level-only 键 (错误嵌套), 有则从该段截断
   for (let i = 1; i < segments.length; i++) {
-    if (['传闻', '任务'].includes(segments[0]) && segments[1] === '条目') break;
-    if (segments[0] === '任务') break;
+    if (segments[0] === '传闻' && segments[1] === '条目') break;
+    if (segments[0] === '历练' || segments[0] === '事件') break;
     if (TOP_LEVEL_ONLY_KEYS.has(segments[i])) {
       segments.splice(0, i);
       break;
     }
   }
 
-  if (segments[0] === '任务' && segments.length > 1 && !['聚焦任务', '已完成任务', '条目'].includes(segments[1])) {
-    segments.splice(1, 0, '条目');
-  }
   const fixed = joinPath(segments);
   if (fixed !== original || fixed !== rawPath) {
     console.warn(`[JSONPatch preprocessor] 规范路径: "${rawPath}" → "${fixed}"`);
@@ -1673,11 +1747,6 @@ function jsonPatchPreprocessor(_variables, commands) {
     // 1. 先修正路径(args[0] 是 path, 对 move 命令 args[1] 也是 path)
     if (cmd.args.length > 0) cmd.args[0] = fixPath(cmd.args[0]);
     if (cmd.type === "move" && cmd.args.length > 1) cmd.args[1] = fixPath(cmd.args[1]);
-    // 旧 _.insert('任务', '任务名', value) / _.delete('任务', '任务名') 兼容。
-    if (cmd.args[0] === '任务' && ['insert', 'delete'].includes(cmd.type) && cmd.args.length >= 2) {
-      const key = tryParseValue(cmd.args[1]);
-      if (typeof key === 'string' && !['聚焦任务', '已完成任务', '条目'].includes(key)) cmd.args[0] = '任务.条目';
-    }
     const targets = [splitPath(cmd.args[0])];
     if (cmd.type === 'insert') targets[0].push(String(tryParseValue(cmd.args[1])));
     if (cmd.type === 'move') targets.push(splitPath(cmd.args[1]));
@@ -1759,8 +1828,774 @@ function jsonPatchPreprocessor(_variables, commands) {
   dropHarmlessMissingDeletes(_variables, commands);
 }
 
+// ===== 一次性事件自动记账（确定性兜底，不依赖 AI 记忆）=====
+const TRIGGERED_EVENT_VAR = "本轮触发日常";
+
+function normalizeEventName(name) {
+  return String(name ?? "").trim().replace(/[·・.\s/\\~]/g, "");
+}
+
+function getCompletedEventAliasSet(name) {
+  const target = normalizeEventName(name);
+  const set = new Set(target ? [target] : []);
+  if (typeof PLOT_COMPLETED_ALIASES === "object" && PLOT_COMPLETED_ALIASES) {
+    for (const [canonical, aliases] of Object.entries(PLOT_COMPLETED_ALIASES)) {
+      const group = [canonical, ...(Array.isArray(aliases) ? aliases : [])].map(normalizeEventName).filter(Boolean);
+      if (group.includes(target)) group.forEach((n) => set.add(n));
+    }
+  }
+  return set;
+}
+
+function hasCompletedEvent(completedList, name) {
+  const targets = getCompletedEventAliasSet(name);
+  if (!targets.size || !Array.isArray(completedList)) return false;
+  return completedList.some((item) => targets.has(normalizeEventName(item)));
+}
+
+function mergeCompletedEvents(...lists) {
+  const seen = new Set();
+  const result = [];
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const raw of list) {
+      const text = String(raw ?? "").trim();
+      const norm = normalizeEventName(text);
+      if (!norm || seen.has(norm)) continue;
+      seen.add(norm);
+      result.push(text);
+    }
+  }
+  return result;
+}
+
+function getChatMetaVars() {
+  try {
+    const host = window.parent && window.parent !== window ? window.parent : window;
+    const ctx = host?.SillyTavern?.getContext?.() || window?.SillyTavern?.getContext?.();
+    return ctx?.chatMetadata?.variables || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+// MVU 对同一更新对象依次触发 STARTED/ENDED；切聊天后到达的旧回调只能处理旧档自身数据。
+let dailyChatEpoch = 0;
+const dailyUpdateEpochs = new WeakMap();
+function trackDailyUpdate(variables) {
+  if (variables && typeof variables === 'object') dailyUpdateEpochs.set(variables, dailyChatEpoch);
+}
+
+function clearTriggeredDailyEvent() {
+  dailyChatEpoch++;
+  const vars = getChatMetaVars();
+  if (vars && Object.hasOwn(vars, TRIGGERED_EVENT_VAR)) delete vars[TRIGGERED_EVENT_VAR];
+}
+
+function consumeTriggeredDailyEvent() {
+  const vars = getChatMetaVars();
+  if (!vars || !vars[TRIGGERED_EVENT_VAR]) return null;
+  const raw = vars[TRIGGERED_EVENT_VAR];
+  delete vars[TRIGGERED_EVENT_VAR];
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (parsed && typeof parsed === "object" && parsed.名称) return parsed;
+  } catch (_) {
+    /* 忽略异常格式 */
+  }
+  return null;
+}
+
+function autoBookkeepOneTimeEvents(event, oldEvent, allowSignal) {
+  if (!event || typeof event !== "object") return;
+  // 1. 已完成事件单调递增，AI 不得覆盖或清空历史记录。
+  event.已完成事件 = mergeCompletedEvents(oldEvent?.已完成事件, event.已完成事件);
+
+  // 2. 消费本轮世界书 EJS 写入的触发信号，由代码确定性推进两轮小事件或锁死一次性事件。
+  const triggered = allowSignal ? consumeTriggeredDailyEvent() : null;
+  if (triggered && triggered.名称) {
+    const collection = String(triggered.集合 || "").trim();
+    const name = String(triggered.名称 || "").trim();
+    const stage = String(triggered.阶段 || "").trim();
+    const previous = oldEvent?.进度?.[collection]?.名称;
+    const matchesName = value => normalizeEventName(value) === normalizeEventName(name);
+    if (stage === "start") {
+      if ((!previous || matchesName(previous)) && !hasCompletedEvent(event.已完成事件, name) && collection) {
+        if (!isPlainRecord(event.进度)) event.进度 = {};
+        event.进度[collection] = { 名称: name, 状态: "待回应" };
+        console.info(`[事件自动记账] 登记两轮小事件待回应: ${collection} -> ${name}`);
+      }
+    } else if ((stage === "end" && matchesName(previous ?? event.进度?.[collection]?.名称)) || stage === "once") {
+      if (!hasCompletedEvent(event.已完成事件, name)) {
+        event.已完成事件.push(name);
+      }
+      if (collection && isPlainRecord(event.进度) && Object.hasOwn(event.进度, collection)) {
+        delete event.进度[collection];
+      }
+      console.info(`[事件自动记账] 永久锁定一次性事件: ${name} (${stage})`);
+    }
+  }
+
+  // 3. 自愈清理：任何已在 已完成事件 中的事件，不得残留在 事件.进度 中，防止卡死在 END 节点。
+  if (isPlainRecord(event.进度)) {
+    for (const [key, entry] of Object.entries(event.进度)) {
+      const pendingName = isPlainRecord(entry) ? entry.名称 : null;
+      if (pendingName && hasCompletedEvent(event.已完成事件, pendingName)) {
+        delete event.进度[key];
+      }
+    }
+  }
+}
+
+// 同步模型明确写出的合法阶段，事件指针与每线快照互为镜像；不判定节点、不发奖。
+const FOCUSED_PLOT_PHASES = {
+  "尘世一隅红尘辞别": [
+    "第一幕"
+  ],
+  "尘世一隅·红尘辞别": [
+    "第一幕"
+  ],
+  "续根机缘断骨重生": [
+    "第一幕"
+  ],
+  "续根机缘·断骨重生": [
+    "第一幕"
+  ],
+  "劫后余途暗夜密信": [
+    "第一幕"
+  ],
+  "劫后余途·暗夜密信": [
+    "第一幕"
+  ],
+  "萍水仙缘客店残图": [
+    "第一幕"
+  ],
+  "萍水仙缘·客店残图": [
+    "第一幕"
+  ],
+  "问道之始别院试环": [
+    "第一幕"
+  ],
+  "问道之始·别院试环": [
+    "第一幕"
+  ],
+  "血池魔剑煞中初醒": [
+    "第一幕",
+    "第二幕",
+    "第三幕"
+  ],
+  "血池魔剑·煞中初醒": [
+    "第一幕",
+    "第二幕",
+    "第三幕"
+  ],
+  "血池魔剑·剑魔出山": [
+    "第一幕",
+    "第二幕",
+    "第三幕"
+  ],
+  "洞府遗珍滴血认主": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "洞府遗珍·滴血认主": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "洞府遗珍·传道圣器": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "洞府遗珍·绝世遁宝": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "精血养灵法宝初醒": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "精血养灵·法宝初醒": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "法宝初醒·化形灵尊": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "法宝初醒·绝世凶宝": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "日月凝灵守兽相候": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "日月凝灵·守兽相候": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "日月凝灵·幽谷仙侣": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "日月凝灵·大千游仙": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "灵山初醒仙子诱宠": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "灵山初醒·仙子诱宠": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "仙子诱宠·护山瑞兽": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "仙子诱宠·独行大妖": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "五毒教梦茧": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕",
+    "第五幕"
+  ],
+  "梦茧": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕",
+    "第五幕"
+  ],
+  "五毒圣女幽月情缘": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "五毒教圣女": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "五毒圣女·幽月情缘": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "万毒祖窟噬心蛊鸣": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕",
+    "第五幕"
+  ],
+  "万毒祖窟·噬心蛊鸣": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕",
+    "第五幕"
+  ],
+  "桃源一梦换浮生": [
+    "第一幕"
+  ],
+  "朝祖荣光藏噬魂": [
+    "第一幕",
+    "第二幕"
+  ],
+  "沉郢九歌抢残简": [
+    "第一幕",
+    "第二幕"
+  ],
+  "猩红血莲断残劫": [
+    "第一幕"
+  ],
+  "幽冥永恒探九幽": [
+    "第一幕",
+    "第二幕"
+  ],
+  "龙潜凤栖定妖盟": [
+    "第一幕",
+    "第二幕"
+  ],
+  "百草幽潭破畸变": [
+    "第一幕"
+  ],
+  "女娲止水镇鸿蒙": [
+    "第一幕"
+  ],
+  "湖心冰棺劫前遗民": [
+    "第一幕"
+  ],
+  "湖心冰棺·劫前遗民": [
+    "第一幕"
+  ],
+  "双鱼佩引月下重逢": [
+    "第一幕",
+    "第二幕",
+    "第三幕"
+  ],
+  "双鱼佩引·月下重逢": [
+    "第一幕",
+    "第二幕",
+    "第三幕"
+  ],
+  "试药谷尝百草": [
+    "第一幕"
+  ],
+  "试药谷·尝百草": [
+    "第一幕"
+  ],
+  "百艳录风流入宗": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "百艳录·风流入宗": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "百艳录·万花朝宗": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "百艳录·噬阴魔主": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "医心问诊慕怜心": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "医心问诊·慕怜心": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "医心问诊·素女道首": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "医心问诊·无情法尊": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "古府秘塞众目成欢": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "古府秘塞·众目成欢": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "古府秘塞·合欢圣器": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "古府秘塞·暗影操盘": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "双头龙阴华生灵": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "双头龙·阴华生灵": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "双头龙·极乐圣宝": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "双头龙·红颜道侣": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "天衍榜下藏暗局": [
+    "第一幕",
+    "第二幕"
+  ],
+  "龙筋镇魔问贪心": [
+    "第一幕",
+    "第二幕"
+  ],
+  "太初梦海照真我": [
+    "第一幕"
+  ],
+  "古炉丹香争绝丹": [
+    "第一幕"
+  ],
+  "蓬莱三岛问仙路": [
+    "第一幕",
+    "第二幕"
+  ],
+  "日浴金渊护扶桑": [
+    "第一幕",
+    "第二幕"
+  ],
+  "碧落镇水定古堰": [
+    "第一幕"
+  ],
+  "孢光丹隐寻古方": [
+    "第一幕"
+  ],
+  "陨星换心女娲遗石": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "陨星换心·女娲遗石": [
+    "第一幕",
+    "第二幕",
+    "第三幕",
+    "第四幕"
+  ],
+  "遗镜归宗溯光寻亲": [
+    "第一幕"
+  ],
+  "遗镜归宗·溯光寻亲": [
+    "第一幕"
+  ],
+  "北辰问学济民生": [
+    "第一幕",
+    "第二幕",
+    "第三幕"
+  ],
+  "镇魔错名寻真凶": [
+    "第一幕"
+  ],
+  "试玉照心知所止": [
+    "第一幕"
+  ],
+  "七曜古历辨真星": [
+    "第一幕",
+    "第二幕"
+  ],
+  "问道林下辩古阵": [
+    "第一幕",
+    "第二幕"
+  ],
+  "窥天残台断星蚀": [
+    "第一幕",
+    "第二幕"
+  ],
+  "大禹故渎定皇脉": [
+    "第一幕",
+    "第二幕"
+  ],
+  "沉雾百花解痴心": [
+    "第一幕"
+  ],
+  "烬阳辨丹问真价": [
+    "第一幕"
+  ],
+  "极光辨影寻同归": [
+    "第一幕",
+    "第二幕"
+  ],
+  "归墟刀痕止步录": [
+    "第一幕",
+    "第二幕"
+  ],
+  "星陨旧契照库门": [
+    "第一幕"
+  ],
+  "聆风锦绣辩商契": [
+    "第一幕",
+    "第二幕"
+  ],
+  "千骨血池断密祭": [
+    "第一幕",
+    "第二幕"
+  ],
+  "玄龟海宫溯鲲渊": [
+    "第一幕",
+    "第二幕"
+  ],
+  "蜃楼盐泽寻古商": [
+    "第一幕"
+  ],
+  "天玄问剑照初心": [
+    "第一幕",
+    "第二幕",
+    "第三幕"
+  ],
+  "葬剑残歌问旧锋": [
+    "第一幕",
+    "第二幕"
+  ],
+  "承天剑台照锋芒": [
+    "第一幕"
+  ],
+  "沙陵铜令换班客": [
+    "第一幕"
+  ],
+  "玉女寒麓解心霜": [
+    "第一幕",
+    "第二幕"
+  ],
+  "圣火沉日溯古殿": [
+    "第一幕",
+    "第二幕"
+  ],
+  "青鸟玉山问神柱": [
+    "第一幕",
+    "第二幕"
+  ],
+  "菩提舍利镇蜃楼": [
+    "第一幕"
+  ]
+};
+const PLOT_COMPLETED_ALIASES = {
+  "尘世一隅红尘辞别": [
+    "尘世一隅·红尘辞别"
+  ],
+  "续根机缘断骨重生": [
+    "续根机缘·断骨重生"
+  ],
+  "劫后余途暗夜密信": [
+    "劫后余途·暗夜密信"
+  ],
+  "萍水仙缘客店残图": [
+    "萍水仙缘·客店残图"
+  ],
+  "问道之始别院试环": [
+    "问道之始·别院试环"
+  ],
+  "血池魔剑煞中初醒": [
+    "血池魔剑·煞中初醒",
+    "血池魔剑·剑魔出山"
+  ],
+  "洞府遗珍滴血认主": [
+    "洞府遗珍·滴血认主",
+    "洞府遗珍·传道圣器",
+    "洞府遗珍·绝世遁宝"
+  ],
+  "精血养灵法宝初醒": [
+    "精血养灵·法宝初醒",
+    "法宝初醒·化形灵尊",
+    "法宝初醒·绝世凶宝"
+  ],
+  "日月凝灵守兽相候": [
+    "日月凝灵·守兽相候",
+    "日月凝灵·幽谷仙侣",
+    "日月凝灵·大千游仙"
+  ],
+  "灵山初醒仙子诱宠": [
+    "灵山初醒·仙子诱宠",
+    "仙子诱宠·护山瑞兽",
+    "仙子诱宠·独行大妖"
+  ],
+  "五毒教梦茧": [
+    "梦茧"
+  ],
+  "五毒圣女幽月情缘": [
+    "五毒教圣女",
+    "五毒圣女·幽月情缘"
+  ],
+  "万毒祖窟噬心蛊鸣": [
+    "万毒祖窟·噬心蛊鸣"
+  ],
+  "湖心冰棺劫前遗民": [
+    "湖心冰棺·劫前遗民"
+  ],
+  "双鱼佩引月下重逢": [
+    "双鱼佩引·月下重逢"
+  ],
+  "试药谷尝百草": [
+    "试药谷·尝百草"
+  ],
+  "百艳录风流入宗": [
+    "百艳录·风流入宗",
+    "百艳录·万花朝宗",
+    "百艳录·噬阴魔主"
+  ],
+  "医心问诊慕怜心": [
+    "医心问诊·慕怜心",
+    "医心问诊·素女道首",
+    "医心问诊·无情法尊"
+  ],
+  "古府秘塞众目成欢": [
+    "古府秘塞·众目成欢",
+    "古府秘塞·合欢圣器",
+    "古府秘塞·暗影操盘"
+  ],
+  "双头龙阴华生灵": [
+    "双头龙·阴华生灵",
+    "双头龙·极乐圣宝",
+    "双头龙·红颜道侣"
+  ],
+  "陨星换心女娲遗石": [
+    "陨星换心·女娲遗石"
+  ],
+  "遗镜归宗溯光寻亲": [
+    "遗镜归宗·溯光寻亲"
+  ]
+};
+function syncFocusedPlotIndex(variables, previousVariables) {
+  const data = variables?.stat_data, old = previousVariables?.stat_data;
+  const event = data?.事件;
+  if (!event) return;
+  if (!isPlainRecord(data.历练)) data.历练 = {};
+  const standalone = ['梦茧', '残简之秘'];
+  // 独立阶段机的指针保存在事件本身；暂停后仍需能从原节点恢复。
+  if (old?.事件?.聚焦模式 === '暂停' && old.事件.标题 === '梦茧') {
+    const saved = old.事件.进度 || {};
+    const progress = isPlainRecord(event.进度) ? event.进度 : {};
+    for (const key of ['蛇', '蜈', '蝎', '蟾', '蛛', '夺舍解法', '丹药解法']) {
+      if (Object.hasOwn(saved, key)) progress[key] = _.cloneDeep(saved[key]);
+      else delete progress[key];
+    }
+    event.进度 = progress;
+  }
+  // User selection owns the mode; model updates never unlock pause.
+  if (old?.事件?.聚焦模式) event.聚焦模式 = old.事件.聚焦模式;
+  // 先执行一次性事件自动记账（暂停模式不影响独立小事件的自动记账与锁死）。
+  const startedEpoch = dailyUpdateEpochs.get(variables);
+  autoBookkeepOneTimeEvents(event, old?.事件, startedEpoch === undefined || startedEpoch === dailyChatEpoch);
+  if (event.聚焦模式 === "暂停") {
+    for (const name of Object.keys(FOCUSED_PLOT_PHASES)) {
+      if (old?.历练?.[name]?.类别 === "剧情") data.历练[name] = _.cloneDeep(old.历练[name]);
+      else if (data.历练?.[name]?.类别 === "剧情") delete data.历练[name];
+    }
+    // Pause freezes registered long plots only. Daily completion must still be saved.
+    const completed = event.已完成事件 || [];
+    event.已完成事件 = mergeCompletedEvents(
+      old?.事件?.已完成事件,
+      completed.filter(name => !Object.hasOwn(FOCUSED_PLOT_PHASES, name)
+        && !standalone.includes(name) && !hasCompletedEvent(Object.keys(PLOT_COMPLETED_ALIASES), name)),
+    );
+    if (standalone.includes(old?.事件?.标题)) {
+      Object.assign(event, { 标题: old.事件.标题, 阶段: old.事件.阶段, 开启: old.事件.开启 });
+    } else Object.assign(event, { 标题: "", 阶段: "", 开启: false });
+    return;
+  }
+  for (const [name, allowed] of Object.entries(FOCUSED_PLOT_PHASES)) {
+    const task = data.历练?.[name];
+    if (task?.类别 !== "剧情") continue;
+    if (!task.阶段 && allowed.includes(task.幕次)) task.阶段 = task.幕次;
+    // 已完成的长线严禁再次出现在历练中，确保全线严格一次性。
+    if (hasCompletedEvent(event.已完成事件, name)) {
+      delete data.历练[name];
+      continue;
+    }
+    const previous = old?.历练?.[name];
+    const from = allowed.indexOf(previous?.阶段 || previous?.幕次);
+    const to = allowed.indexOf(task.阶段);
+    const legalStep = !previous ? to === 0 : to === from ||
+      (previous.本幕进行中 !== true && task.本幕进行中 === true && to === from + 1);
+    if (!allowed.includes(task.阶段) || !legalStep) {
+      console.warn('[剧情幕次] 拒绝未知或越级幕次：' + name + '/' + task.阶段);
+      if (old?.历练?.[name]) data.历练[name] = _.cloneDeep(old.历练[name]);
+      else delete data.历练[name];
+    }
+  }
+  if (event.标题 && hasCompletedEvent(event.已完成事件, event.标题)) {
+    Object.assign(event, { 标题: '', 阶段: '', 开启: false });
+  }
+  if (standalone.includes(event.标题)) return;
+  const current = data.历练?.[event.标题];
+  if (current?.类别 === '剧情' && current.本幕进行中 === true && !hasCompletedEvent(event.已完成事件, event.标题)) {
+    event.阶段 = current.阶段; event.开启 = true; return;
+  }
+  // The model has explicitly ended or archived the chapter. Do not infer completion from prose or keywords.
+  const manualWaiting = event.聚焦模式 === '手动' && current?.类别 === '剧情'
+    && old?.历练?.[event.标题]?.本幕进行中 !== true && !hasCompletedEvent(event.已完成事件, event.标题);
+  if (manualWaiting) { event.阶段 = current.阶段; event.开启 = false; return; }
+  const endedFocused = Boolean(event.标题 && FOCUSED_PLOT_PHASES[event.标题]);
+  if (endedFocused) {
+    Object.assign(event, { 标题: '', 阶段: '', 开启: false });
+    if (event.聚焦模式 === '手动') event.聚焦模式 = '自动';
+  }
+  if (event.聚焦模式 !== '自动') return;
+  const active = Object.keys(FOCUSED_PLOT_PHASES).find(name => {
+    const task = data.历练?.[name];
+    return task?.类别 === '剧情' && task.本幕进行中 === true && !hasCompletedEvent(event.已完成事件, name);
+  });
+  if (active) Object.assign(event, { 标题: active, 阶段: data.历练[active].阶段, 开启: true });
+  else if (!event.标题 || Object.hasOwn(FOCUSED_PLOT_PHASES, event.标题))
+    Object.assign(event, { 标题: '', 阶段: '', 开启: false });
+}
+
 $(() => {
   // 先注册预处理器,确保在 mvu_zod 的同名事件处理器之前执行
   eventOn("mag_command_parsed_for_zod", jsonPatchPreprocessor);
   registerMvuSchema(Schema);
+  eventOn("mag_variable_update_started", trackDailyUpdate);
+  eventOn("mag_variable_update_ended", syncFocusedPlotIndex);
+  if (typeof tavern_events === "object" && tavern_events?.CHAT_CHANGED) {
+    eventOn(tavern_events.CHAT_CHANGED, clearTriggeredDailyEvent);
+  }
 });

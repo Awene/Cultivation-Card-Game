@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { expandPresetMacros, renderPreset, profiles } from '../预设/本格修仙/模拟预设效果.mjs';
+import { expandPresetMacros, renderPreset, profiles } from '../备份/本格修仙预设-Prime2.4.2迁移前-20261210/模拟预设效果.mjs';
 
 // Reproduce the exact legacy-engine failure seen in the user's processed prompt.
 const oldVars = {};
@@ -10,7 +10,7 @@ assert.equal(brokenActor, '" mode="reserved">正文</actor_control>}}');
 assert.equal(expandPresetMacros('{{setvar::用户设定::{{//填写设定}}}}', oldVars, 'Aw'), '}}');
 assert.equal(oldVars.用户设定, '{{//填写设定');
 
-const root = new URL('../预设/本格修仙/', import.meta.url);
+const root = new URL('../备份/本格修仙预设-Prime2.4.2迁移前-20261210/', import.meta.url);
 const read = name => fs.readFileSync(new URL(`条目/${name}.txt`, root), 'utf8');
 const stale = { SFW描写: 'stale', NSFW词汇: 'stale', 推进规划: 'stale', 用户设定: 'stale' };
 expandPresetMacros(read('📚 宏与变量'), stale, 'Aw');

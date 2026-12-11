@@ -1,1 +1,2 @@
-{{setvar::回顾::RECALL=与本轮相关的摘要、承诺、任务及未完成事项。}}
+{{#setvar 回顾}}
+- Recall: [从<VOID_memory>与<historical_record>提取与本轮相关的前文事实、已有约定和未完成事项；无关历史不复述]{{/setvar}}{{trim}}

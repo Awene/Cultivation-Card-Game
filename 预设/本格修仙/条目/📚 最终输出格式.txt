@@ -1,11 +1,34 @@
-<output_template>
-<thinking>${按recorder_audit_format逐项填写简要结论}</thinking>
+{{#if {{getvar::本轮场外讨论}}}}
+【RECORDER_OUTPUT 输出模板】
+严格依照 <VOID_output_contract> 回答；<VOID_output_assembler> 只包裹模板，不属于正式输出。
+<VOID_output_assembler>
+<recorder_output>{{getvar::Recorder思考模板}}
+<recorder_body>
+${自然语言或Markdown讨论正文；试写和方案明确标识}
+</recorder_body>
+<recorder_after_format>
+{{getvar::Recorder完成}}
+</recorder_after_format>
+</recorder_output>
+</VOID_output_assembler>
+{{getvar::模型尾部}}
+{{else}}
+<VOID_output_assembler>
+<recorder_output>{{getvar::Recorder思考模板}}
+<recorder_body>
 <now_plot>
 <gametxt>
-<tp>${当前修仙历时间 @ 世界-地域-地点 | 天气}</tp>
-${叙事与按规则插入的面板}
+<tp>修仙历时间 @ 世界-地域-地点 | 天气</tp>
+${正文与本轮规则面板}
 </gametxt>
 {{getvar::摘要}}{{getvar::选项}}
 </now_plot>
-{{getvar::变量1}}
-</output_template>
+</recorder_body>
+<recorder_after_format>
+<% if (getvar('变量模式') === 'main') { %>{{getvar::变量1}}<% } else { %><recorder_done/><% } %>
+</recorder_after_format>
+</recorder_output>
+</VOID_output_assembler>
+{{getvar::模型尾部}}
+{{/if}}
+<|命定_正文结束|>

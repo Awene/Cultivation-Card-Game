@@ -2,25 +2,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
-import { renderPreset } from '../预设/本格修仙/模拟预设效果.mjs';
 const require = createRequire(new URL('../../tavern_helper_template-main/package.json', import.meta.url));
 const _ = require('lodash');
 const { z } = require('zod');
 const YAML = require('yaml');
-// These templates only use plain EJS code/interpolation blocks; evaluate both branches
-// without installing anything into the user's front-end dependency tree.
-const ejs = { render(source, values) {
-  values = { getLocalVar: () => undefined, getMessageVar: () => undefined, ...values };
-  let code = 'let out = "";\n', cursor = 0;
-  for (const match of source.matchAll(/<%([_=\-]?)([\s\S]*?)(?:[_\-])?%>/g)) {
-    code += 'out += ' + JSON.stringify(source.slice(cursor, match.index)) + ';\n';
-    code += ['=', '-'].includes(match[1]) ? 'out += (' + match[2] + ');\n' : match[2] + '\n';
-    cursor = match.index + match[0].length;
-  }
-  code += 'out += ' + JSON.stringify(source.slice(cursor)) + '; return out;';
-  return new Function(...Object.keys(values), code)(...Object.values(values));
-} };
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
+const engine = {};
+vm.runInNewContext(read('../../../../SillyTavern-1.16.0/data/default-user/extensions/ST-Prompt-Template/src/3rdparty/ejs.js'), engine);
+const render = (source, context) => engine.ejs.render(source, {
+  getLocalVar: () => undefined, getMessageVar: () => undefined, ...context,
+}, { async: true });
+const preset = JSON.parse(read('../预设/本格修仙/本格修仙-test.json'));
+const lengthPrompt = preset.prompts.find(p => p.name === '⚙️ 语言与字数');
+assert.ok(preset.prompt_order[0].order.some(item => item.identifier === lengthPrompt.identifier && item.enabled));
 const cardSource = read('../脚本/【本格修仙】世界推进.js');
 const pure = cardSource.slice(cardSource.indexOf('const WORLD_ADVANCE_TRIGGER'), cardSource.indexOf('const host = window.parent;'));
 const logic = await import('data:text/javascript;base64,' + Buffer.from(pure + '\nexport {WORLD_ADVANCE_TRIGGER, WORLD_ADVANCE_RULE, compareTime, worldAdvanceInterval, worldAdvancePrompt};').toString('base64'));
@@ -71,23 +65,65 @@ assert.deepEqual(JSON.parse(JSON.stringify(old.传闻.上次世界推进时间�
 
 for (const active of [[], ['[时间推进规则]']]) {
   const context = { _, YAML, getvar: () => JSON.stringify(active), getMessageVar: () => data };
-  const rules = ejs.render(read('../世界书/变量/[mvu_update]变量更新规则.yaml'), context);
+  const rules = await render(read('../世界书/变量/[mvu_update]变量更新规则.yaml'), context);
   assert.equal(rules.includes('上次世界推进时间点: *time'), active.length > 0);
   assert.equal(rules.includes('本轮禁止更新'), active.length === 0);
-  const prompt = ejs.render(read('../世界书/变量/[mvu_update]变量输出列表（额外API开）.ejs'), context);
+  const prompt = await render(read('../世界书/变量/[mvu_update]变量输出列表（额外API开）.ejs'), context);
   assert.equal(prompt.includes('上次世界推进时间点'), active.length > 0);
-  const { entries } = renderPreset({ route: JSON.stringify(active) });
-  const length = entries.find(entry => entry.name === '📚 文本协议')?.content;
-  assert.ok(length, '正文长度要求已渲染到文本协议');
-  assert.equal(length.includes('2500-3500'), active.length > 0);
-  assert.equal(length.includes('1500-2500'), active.length === 0);
+  const length = await render(lengthPrompt.content, context);
+  assert.equal(length.includes('世界推进 2500–3500 字'), active.length > 0);
+  assert.equal(length.includes('普通剧情 <|字数要求|> 字'), active.length === 0);
+}
+
+for (const model of ['Gemini', 'Glm', 'Claude', 'DeepSeek']) {
+  const story = preset.prompts.find(item => item.name === '🧠 ' + model + '思维链');
+  const lang = model === 'Claude' ? '变量c' : '变量f';
+  for (const mode of ['主', '额外']) {
+    const modePrompt = preset.prompts.find(item => item.name === '🧭变量' + mode + 'API(二选一)');
+    const vars = Object.fromEntries(Array.from(
+      modePrompt.content.matchAll(/{{setvar::(变量[fc])::([\s\S]*?)}}/g),
+      ([, name, value]) => [name, value.trim()],
+    ));
+    assert.ok(vars[lang]);
+    for (const advance of [true, false]) {
+      const output = await render(story.content, {
+        getvar: key => key === '路由激活规则' ? JSON.stringify(advance ? ['[时间推进规则]'] : []) : vars[key],
+      });
+      assert.equal(output.includes('MODE=WORLD_ADVANCE; STEPS=1→5'), advance);
+      assert.equal(output.includes('MODE=STORY; STEPS=1→7'), !advance);
+      assert.ok(output.includes(vars[lang]), model + '应注入' + mode + 'API的变量处理要求');
+    }
+  }
+}
+
+// 时间推进与场外讨论均不能消费玩家尚未回应的个人剧情。
+const plotTemplate = read('../世界书/事件/[公共]开局剧情调度.ejs');
+const pending = { 进度: { 五毒教日常: { 名称: '五毒教入宗介绍', 状态: '待回应' } } };
+for (const [advance, discussion, recorder, source] of [
+  [true, false, false], [true, false, true], [false, true, false], [false, true, true],
+  [false, false, true, { is_user: false, extra: { destined_discussion: { version: 1, mode: 'discussion' } } }],
+  [false, false, true, { is_user: false, mes: '<discussion_record>旧讨论</discussion_record>' }],
+]) {
+  const previous = structuredClone(pending);
+  let signal = '上轮信号';
+  const output = await render(plotTemplate, {
+    getMessageVar: () => ({ 事件: pending }),
+    getvar: key => key === '本轮场外讨论' ? (discussion ? '1' : '0') : JSON.stringify(advance ? ['[时间推进规则]'] : []),
+    SillyTavern: { chat: source ? [source] : [] },
+    openingRecordOnly: recorder,
+    getwi: () => assert.fail('此轮不应读取个人剧情或日常集合'),
+    setLocalVar: (key, value) => { assert.equal(key, '本轮触发日常'); signal = value; },
+  });
+  assert.equal(output.trim(), '');
+  assert.equal(signal, '');
+  assert.deepEqual(pending, previous);
 }
 
 const config = JSON.parse(read('../插件/cultivation-rule-router-config.json'));
 const rumorRule = read('../世界书/变量/[mvu_update]变量更新规则.yaml');
-assert.ok(!ejs.render(rumorRule, { getvar: () => '[]' }).includes('RULE_传闻类型表'));
-assert.ok(!ejs.render(rumorRule, { getvar: () => 'invalid-json' }).includes('RULE_传闻类型表'));
-const renderedRumors = ejs.render(rumorRule, { getvar: () => '["[时间推进规则]"]' });
+assert.ok(!(await render(rumorRule, { getvar: () => '[]' })).includes('RULE_传闻类型表'));
+assert.ok(!(await render(rumorRule, { getvar: () => 'invalid-json' })).includes('RULE_传闻类型表'));
+const renderedRumors = await render(rumorRule, { getvar: () => '["[时间推进规则]"]' });
 assert.ok(renderedRumors.includes('[传闻标题: string]'));
 const categories = [...renderedRumors.matchAll(/^\s*# \| ([^|]+) \|/gm)].map(x => x[1].trim()).filter(x => !['类别', '---'].includes(x));
 assert.deepEqual(categories, ['秘境传闻', '高额悬赏', '妖兽异动', '通缉逃犯', '宝物现世', '素材奇遇', '坊市集会', '灵气潮汐', '古迹奇谭', '时空裂缝']);

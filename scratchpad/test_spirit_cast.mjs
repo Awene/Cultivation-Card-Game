@@ -76,7 +76,7 @@ for(const e of entries){
   ok(existsSync(e.文件+'.txt'),e.名称+'存在');
   ok(e.启用===true&&e.激活策略.类型==='绿灯'&&e.插入位置.顺序===200&&e.特殊效果.黏性===5&&e.递归.不可激活其他条目===true,e.名称+'配置');
 }
-const rows=parseCSV(read('Doc/角色蓝图.csv')),header=rows[0];
+const rows=parseCSV(read('Doc/世界书设定相关/角色蓝图.csv')),header=rows[0];
 ok(rows.every(r=>r.length===header.length),'CSV列数');
 const spirit=rows.slice(1).filter(r=>r[header.indexOf('世界')]==='灵界');
 ok(spirit.length===all.length,'CSV人数');

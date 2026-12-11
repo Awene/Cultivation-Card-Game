@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {
   HEADER_NOISE_MACRO_NAME, HEADER_NOISE_MACRO, DEFAULT_HEADER_NOISE_SETTINGS,
   normalizeHeaderNoiseSettings, buildHeaderNoise, installHeaderNoise,
-} from '../预设/本格修仙/脚本/头部噪声.js';
+} from '../备份/本格修仙预设-Prime2.4.2迁移前-20261210/脚本/头部噪声.js';
 
 assert.equal(HEADER_NOISE_MACRO, '{{bengexiuxian_prompt_noise}}');
 assert.deepEqual(normalizeHeaderNoiseSettings(), DEFAULT_HEADER_NOISE_SETTINGS);

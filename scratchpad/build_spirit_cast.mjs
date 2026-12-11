@@ -258,7 +258,7 @@ export function groupBy(people) {
 }
 const mains = () => regions.flatMap(cast);
 function characterRows(people, onlyRegion) {
-  const path = "Doc/角色蓝图.csv",
+  const path = "Doc/世界书设定相关/角色蓝图.csv",
     rows = parseCSV(read(path));
   const extra = [
     "世界",

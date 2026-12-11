@@ -61808,9 +61808,27 @@ const preset_zh_Preset = strictObject({
 
 
 
+import { materialize, pullNative, pushNative, sourcePaths } from './预设/原生预设同步.mjs';
 class Preset_syncer extends Syncer_interface {
     constructor(config_name, name, file, bundle_file) {
         super('preset', lodash_default().invert(zh_to_en_map)['preset'], config_name, name, file, bundle_file, Preset, preset_zh_Preset, preset_zh_zh_to_en_map, preset_zh_is_zh, preset_Preset);
+    }
+    get_parsed_local() {
+        if (__WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_existsSync__(this.file)) {
+            const source = __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_readFileSync__(this.file, 'utf8');
+            if (/^原生预设:/m.test(source)) return dist.parse(source);
+        }
+        return super.get_parsed_local();
+    }
+    async push_once(options) {
+        const index = this.get_parsed_local();
+        if (index?.原生预设) return pushNative(this.name, materialize(this.dir, index), options.should_force);
+        return super.push_once(options);
+    }
+    async pull(options) {
+        const index = this.get_parsed_local();
+        if (index?.原生预设) return pullNative(this, index, options, dist);
+        return super.pull(options);
     }
     // TODO: 拆分 component
     do_check_safe(local_data, tavern_data) {
@@ -62172,6 +62190,7 @@ class Preset_syncer extends Syncer_interface {
         };
     }
     do_watch(local_data) {
+        if (local_data.原生预设) return [this.file, ...sourcePaths(this.dir, local_data)];
         return lodash_default()(lodash_default()(local_data.prompts)
             .concat(local_data.prompts_unused)
             .filter(prompt => prompt.file !== undefined)
@@ -62181,6 +62200,7 @@ class Preset_syncer extends Syncer_interface {
             .value();
     }
     do_bundle(local_data) {
+        if (local_data.原生预设) return { result_data: materialize(this.dir, local_data), error_data: {} };
         const { result_data, error_data } = this.do_push(local_data);
         return { result_data: bundle_preset(result_data), error_data };
     }

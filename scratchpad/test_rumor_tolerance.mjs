@@ -9,7 +9,16 @@ vm.createContext(context);
 vm.runInContext(fs.readFileSync(new URL('../脚本/变量结构.js',import.meta.url),'utf8').replace(/^import .*?;\r?\n/,'').replace('export const Schema','const Schema')+'\nthis.api={Schema,jsonPatchPreprocessor,splitPath,tryParseValue};',context);
 const {Schema,jsonPatchPreprocessor:pre,splitPath,tryParseValue:parse}=context.api;
 globalThis._=_;
-const {Schema:Frontend}=await import('../../tavern_helper_template-main/src/修仙状态栏/schema.ts');
+const schemaUrl = new URL('../../tavern_helper_template-main/src/修仙状态栏/schema.ts', import.meta.url);
+const fromSchema = createRequire(schemaUrl);
+const ts = require('typescript');
+const frontendModule = { exports: {} };
+const js = ts.transpileModule(fs.readFileSync(schemaUrl, 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+new Function('module', 'exports', 'require', js)(frontendModule, frontendModule.exports,
+  name => fromSchema(name === '../../util/string-array' ? name + '.ts' : name));
+const { CultivationStatusSchema: Frontend } = frontendModule.exports;
 const samples={'卯时':'卯时','卯':'卯时','12时':'午时','17时':'酉时','晚间':'戌时','晚':'戌时','白天':'午时','早':'卯时','日间':'午时','12点':'午时','0点':'子时','21点':'亥时','凌晨2点':'丑时','下午3点':'申时','晚上十二点':'子时','１２：３０':'午时','子时三刻':'子时'};
 for(const schema of [Schema,Frontend]) {
  for(const [input,expected] of Object.entries(samples)) assert.equal(schema.parse({时间:{时辰:input}}).时间.时辰,expected,input);

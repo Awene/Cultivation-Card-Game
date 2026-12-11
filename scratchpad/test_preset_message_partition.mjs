@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { renderPreset, assemblePreview, profiles } from '../预设/本格修仙/模拟预设效果.mjs';
-import { buildHeaderNoise } from '../预设/本格修仙/脚本/头部噪声.js';
+import { renderPreset, assemblePreview, profiles } from '../备份/本格修仙预设-Prime2.4.2迁移前-20261210/模拟预设效果.mjs';
+import { buildHeaderNoise } from '../备份/本格修仙预设-Prime2.4.2迁移前-20261210/脚本/头部噪声.js';
 
-const source = fs.readFileSync(new URL('../预设/本格修仙/脚本/消息分区.js', import.meta.url), 'utf8');
+const source = fs.readFileSync(new URL('../备份/本格修仙预设-Prime2.4.2迁移前-20261210/脚本/消息分区.js', import.meta.url), 'utf8');
 const { MESSAGE_MARKERS: M, MESSAGE_SLOTS: S, processCultivationMessages: process, installMessageProcessing: install } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 const msg = (role, content, other = {}) => ({ role, content, ...other });
 const text = content => typeof content === 'string' ? content : content.filter(part => part.type === 'text').map(part => part.text).join('');
@@ -59,6 +59,30 @@ mediaResult.find(p => p.type === 'image_url').image_url.url = 'changed';
 assert.equal(attachment.image_url.url, 'data:image/png;base64,AA==');
 
 const continuing = fixture();
+const denial = 'blockReason: PROHIBITED_CONTENT\nblockReasonMessage: The prompt could not be submitted.';
+for (const metadata of [true, false]) {
+  const round = fixture();
+  round.splice(10, 1, ...(metadata ? [msg('user', '前置注入')] : []),
+    msg('user', [{ type: 'text', text: '去找师父' }, attachment], metadata ? { message_id: 0 } : {}),
+    msg('user', '请附上时辰'));
+  for (const tail of [[], [msg('assistant', '续写起点')]]) {
+    const render = process([...round.slice(0, -1), ...tail, round.at(-1)])[1].content;
+    assert.equal(text(render).match(/<Participant_input>([\s\S]*?)<\/Participant_input>/)[1].trim(), '去找师父');
+    assert.deepEqual(render.find(part => part.type === 'image_url'), attachment);
+  }
+}
+const retry = fixture();
+const consecutive = fixture();
+consecutive.splice(10, 0, msg('user', '上条玩家发言'));
+consecutive.splice(12, 0, msg('user', '附加要求'));
+assert.ok(process(consecutive, '本轮行动')[1].content.includes('<Participant_input>\n本轮行动\n'));
+retry.splice(11, 0, msg('assistant', denial), msg('user', '再次出发'));
+const retried = process(retry)[1].content;
+assert.ok(!retried.includes('blockReason') && retried.includes('<Participant_input>\n再次出发\n'));
+retry[11] = msg('assistant', '<now_plot>屏幕上写着 ' + denial + '</now_plot>');
+assert.ok(process(retry)[1].content.includes('blockReasonMessage'));
+retry[10] = msg('user', denial);
+assert.ok(process(retry)[1].content.includes('Participant: ' + denial));
 continuing.splice(11, 0, msg('assistant', '续写起点'));
 assert.ok(process(continuing)[1].content.includes('</Participant_input>\n\nRecorder: 续写起点'));
 const emptyHistory = [msg('system', `${M.bodyStart}${S.memory}${S.reference}${M.historyStart}${M.depth900}${M.depth2}${M.historyEnd}${S.rules}空开局${M.bodyEnd}`)];
@@ -84,7 +108,7 @@ const duplicateBody = [...fixture(), msg('system', `${M.bodyStart}\n噪声\n${M.
 assert.throws(() => process(duplicateBody), /边界重复或顺序错误/, '第二组正文边界仍应被拦截');
 
 const noiseName = '防截断噪声（预设被路由或截断使用）';
-const noise = fs.readFileSync(new URL('../Doc/noise_L04000_fixed.txt', import.meta.url), 'utf8').replace(/\r\n/g, '\n').trim();
+const noise = fs.readFileSync(new URL('../Doc/04-辅助工具与样例/noise_L04000_fixed.txt', import.meta.url), 'utf8').replace(/\r\n/g, '\n').trim();
 for (const profile of profiles) {
   for (const enabled of [false, true]) {
     const rendered = renderPreset({ profile, toggles: { [noiseName]: enabled } });

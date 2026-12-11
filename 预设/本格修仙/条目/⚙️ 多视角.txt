@@ -1,2 +1,2 @@
-{{setvar::视角::
-<camera mode="multi">在合适的情节中可将镜头对准全局而不局限于<user>，可同时展示多个不同场景，全方位呈现世界。</camera>}}{{trim}}
+{{#setvar 视角}}
+<camera mode="multi">在合适的情节中可将镜头对准全局而不局限于<user>，可同时展示多个不同场景，全方位呈现世界。其他场景发生的事只给Participant看，各场景角色仍只知道自己经历和获知的内容。</camera>{{/setvar}}{{trim}}

@@ -1,2 +1,2 @@
-{{setvar::结尾::
-<ending mode="physical_fact">不作总结、升华、结尾转折或评价性描写，以具体的物理事实结束互动。</ending>}}{{trim}}
+{{#setvar 结尾}}
+<ending mode="physical_fact">以具体的物理事实结束互动；结尾不作总结、升华、转折或评价性描写，也不出现向<user>提问、征求意见或等<user>抉择的情节。</ending>{{/setvar}}{{trim}}

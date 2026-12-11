@@ -37,7 +37,7 @@
 - **状态/战斗/突破/领悟/修为/生产/非战斗判定** 各有独立规则块
 - **MVU 变量** 全程跟踪人物面板、社交关系、储物、不动产、时间地点
 
-> 详见 [Doc/架构设计.txt](Doc/架构设计.txt) 和 [Doc/生成结果示例.txt](Doc/生成结果示例.txt)。
+> 详见 [工程文档索引](Doc/README.md) 和 [Doc/04-辅助工具与样例/生成结果示例.txt](Doc/04-辅助工具与样例/生成结果示例.txt)。
 
 ---
 
@@ -88,21 +88,16 @@
 
 ### `预设/` — 提示词预设
 
-- **`本格修仙Kemini5-3.4.json`** — 针对 Gemini 调优的完整预设
+- **[本格修仙预设](预设/本格修仙/index.yaml)** — 本卡预设的维护入口
 - **`拆分/`** — 预设拆分版本（便于差异比对）
 
 ### `第一条消息/`
 
 - **`0.txt`** — 仅包含 `<customized>自定义开局页面</customized>` 占位符，由正则替换为前端开局向导（灵根 / 体质 / 出生地 / 难度 / 物品 / 剧本 / 封面）。
 
-### `Doc/` — 设计文档与工具
+### 文档与编写工具
 
-- **`DOC.md`** — 同步脚本快速上手（基于 tavern_sync 模板）
-- **`角色卡上线流程.md`** — 前端手动发版、版本指针更新、角色卡打包与上线检查清单
-- **`未来改进设计.txt`** — 尚未应用的未来构想，目前无用
-- **`生成结果示例.txt`** — 完整的一次 AI 输出示例
-- **`prompt.py` / `prompt.txt`** — 提示词调试用脚本与导出
-- **`preset_split.ipynb` / `sync_regex.py` / `check_unused_files_simple.ipynb`** — 预设拆分、正则同步、未使用文件检查的工具脚本
+[文档索引](Doc/README.md) 按任务提供剧情编写 skill、各界设定表、Prime 预设迁移手册和角色卡上线流程。酒馆同步脚本的用法见 [DOC.md](Doc/DOC.md)。
 
 ### `tavern_sync.yaml` & `tavern_sync.mjs`
 
@@ -156,7 +151,7 @@ node router_sync.mjs push 本格修仙 --force    # 完整替换文件中包含�
 2. 克隆本仓库 → 在酒馆助手中安装 [`tavern_sync` 脚本](https://gitgud.io/StageDog/tavern_sync)
 3. 在酒馆中创建空白角色卡"本格修仙"
 4. `node tavern_sync.mjs push 本格修仙` 推送本地内容
-5. 在酒馆里加载预设 [`本格修仙Kemini5-3.4.json`](预设/本格修仙Kemini5-3.4.json)
+5. 在酒馆的预设面板导入[对应版本交付目录](发布文件/)中的 `本格修仙preset-*.json`。
 6. 打开角色卡，自定义开局向导会自动出现 —— 选择灵根、体质、剧本即可开局
 
 更详细的同步脚本说明见 [Doc/DOC.md](Doc/DOC.md)。

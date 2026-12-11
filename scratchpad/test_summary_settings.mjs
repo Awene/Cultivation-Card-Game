@@ -15,7 +15,7 @@ let failWrite = false;
 function boot() {
   const context = vm.createContext({
     console: { ...console, warn: (...args) => { if (!failWrite) console.warn(...args); } }, setTimeout, clearTimeout,
-    SillyTavern: { getCurrentChatId: () => 'test' },
+    SillyTavern: { getCurrentChatId: () => 'test' }, _: require('lodash'), structuredClone,
     toastr: { error() {} },
     localStorage: { getItem: k => local.get(k), setItem: (k, v) => local.set(k, v), removeItem: k => local.delete(k) },
     getVariables: ({ type }) => structuredClone(disk[type]),
@@ -26,7 +26,8 @@ function boot() {
   });
   vm.runInContext(source.slice(0, source.indexOf('// 注册脚本按钮')) + `
     globalThis.api = {loadSettings, updateSettings, getSettings, resetSettings, bindSettingsAutoSave,
-      migrateOldSettings, DEFAULT_MEGA_SUMMARY_PROMPT_BLOCKS, LEGACY_MEGA_SUMMARY_RULES};
+      migrateOldSettings, DEFAULT_MEGA_SUMMARY_PROMPT_BLOCKS, LEGACY_MEGA_SUMMARY_RULES,
+      migrateWorldbookEntries, getMegaSummaryMapping, getRawMessages, validateSummaryContent};
   })();`, context);
   return { api: context.api, context };
 }
@@ -100,3 +101,56 @@ await api.resetSettings();
 await api.loadSettings();
 assert.equal(api.getSettings().triggerFloorCount, 30);
 console.log('Summary settings: migration, reload, immediate/delegated saving, failure reporting and prompt consistency passed.');
+
+const normal = { uid: 0, name: '总结0-10楼', content: '早期经历', enabled: false };
+const mega = { uid: 1, name: '大总结0-10楼', content: '整合经历', enabled: true };
+for (const scenario of ['move', 'collision', 'retry']) {
+  const { api, context } = boot();
+  disk.chat = { summary_assistant_worldbook: '旧书', summary_assistant_mega_summary_map: { [mega.name]: [normal.name] } };
+  const other = { uid: 0, name: '设定', content: '保留资料', enabled: true };
+  const books = new Map([['旧书', [normal, mega]], ['新书', [other]]]);
+  if (scenario === 'collision') books.get('新书').push({ ...mega, content: '目标书手改' });
+  let globals = ['旧书', '其他书'];
+  let fail = scenario === 'retry';
+  Object.assign(context, {
+    getWorldbookNames: () => [...books.keys()], getWorldbook: async book => structuredClone(books.get(book)),
+    deleteWorldbook: async book => books.delete(book),
+    getGlobalWorldbookNames: () => globals, rebindGlobalWorldbooks: async names => { globals = names; },
+    updateWorldbookWith: async (book, update) => {
+      const next = update(structuredClone(books.get(book)));
+      if (book === '旧书' && fail) throw new Error('未能保存');
+      books.set(book, next);
+      return structuredClone(next);
+    },
+  });
+  const move = () => api.migrateWorldbookEntries('旧书', '新书');
+  if (scenario === 'collision') {
+    await assert.rejects(move(), /不同的同名条目/);
+    assert.equal(books.get('旧书').length, 2);
+    assert.equal(books.get('新书')[1].content, '目标书手改');
+    assert.equal(disk.chat.summary_assistant_worldbook, '旧书');
+    continue;
+  }
+  if (fail) {
+    await assert.rejects(move(), /未能保存/);
+    assert.equal(books.get('旧书').length, 2);
+    fail = false;
+  }
+  await move();
+  assert.deepEqual(Array.from(books.get('新书'), e => [e.name, e.content, e.enabled]), [other, normal, mega].map(e => [e.name, e.content, e.enabled]));
+  assert.equal(new Set(books.get('新书').map(e => e.uid)).size, 3);
+  assert.equal(disk.chat.summary_assistant_worldbook, '新书');
+  assert.equal(books.has('旧书'), false);
+  assert.deepEqual([...globals], ['其他书', '新书']);
+  assert.deepEqual([...await api.getMegaSummaryMapping(mega.name)], [normal.name]);
+}
+const rejected = 'blockReason: PROHIBITED_CONTENT\nblockReasonMessage: The prompt could not be submitted.';
+const inputBlockJson = JSON.stringify({ promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } });
+({ api, context } = boot());
+context.getLastMessageId = () => 3;
+context.getChatMessages = () => [rejected, rejected, inputBlockJson, '<gametxt>台词 ' + rejected + '</gametxt>']
+  .map((message, message_id) => ({ role: message_id === 0 ? 'user' : 'assistant', message, message_id }));
+const usable = await api.getRawMessages(0, 3);
+assert.deepEqual([...usable].map(m => m.id), [0, 3]);
+for (const refusal of [rejected, inputBlockJson]) assert.throws(() => api.validateSummaryContent(refusal), /渠道拦截/);
+console.log('Summary worldbook move, collision, retry, source mapping and refused floors passed.');

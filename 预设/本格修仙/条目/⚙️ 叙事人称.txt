@@ -1,1 +1,2 @@
-{{setvar::人称::<narration person="第三人称" knowledge="limited">使用角色姓名，按人物认知呈现。</narration>}}
+{{#setvar 人称}}
+<narration person="<|人称|>" knowledge="limited"><|人称要求|></narration>{{/setvar}}{{trim}}

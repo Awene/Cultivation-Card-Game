@@ -1,524 +1,2263 @@
-# yaml-language-server: $schema=https://testingcf.jsdelivr.net/gh/StageDog/tavern_sync/dist/schema/preset.zh.json
-设置:
-  上下文长度: 2000000
-  最大回复token数: 60000
-  流式传输: true
-  温度: 1
-  频率惩罚: 0
-  存在惩罚: 0
-  top_p: 0.95
+原生预设:
+  assistant_impersonation: ''
+  assistant_prefill: ''
+  bias_preset_selected: Default (none)
+  continue_nudge_prompt: '[Continue your last message without repeating its original content.]'
+  continue_postfix: ' '
+  continue_prefill: false
+  enable_web_search: false
+  extensions:
+    destined_author:
+      blocks:
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: variable
+        kind: builtin
+        label: 变量处理模式
+        order: 0
+        page: daily
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: after-body
+        kind: toggles
+        label: 回复摘要
+        order: 1
+        page: daily
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: reply
+        kind: builtin
+        label: 回复篇幅与对话
+        order: 2
+        page: daily
+      - allowNone: false
+        defaultId: 569c08b2-3ac3-4b7c-a0cc-d3d5d75a66ad
+        hidden: false
+        id: difficulty
+        kind: single
+        label: 难度
+        order: 3
+        page: daily
+      - allowNone: false
+        defaultId: ''
+        hidden: true
+        id: plot-pace
+        kind: single
+        label: 剧情推进
+        order: 4
+        page: daily
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: person
+        kind: builtin
+        label: 叙事人称
+        order: 5
+        page: daily
+      - allowNone: false
+        defaultId: 0354ab2d-2cc8-40cf-ad23-6a70455efec3
+        hidden: false
+        id: actor-control
+        kind: single
+        label: 抢话控制
+        order: 6
+        page: daily
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: retelling
+        kind: single
+        label: 输入转述
+        order: 7
+        page: daily
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: ending
+        kind: single
+        label: 结尾方式
+        order: 8
+        page: daily
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: narrative-extra
+        kind: toggles
+        label: 叙事增强
+        order: 9
+        page: daily
+      - allowNone: false
+        defaultId: ''
+        hidden: true
+        id: event-chain
+        kind: builtin
+        label: 配合世界书事件链
+        order: 10
+        page: daily
+      - allowNone: true
+        defaultId: ''
+        hidden: false
+        id: input-options
+        kind: single
+        label: 输入选项
+        order: 11
+        page: daily
+      - allowNone: false
+        defaultId: ad82e076-229e-4982-bc7c-8390420b68b6
+        hidden: false
+        id: base-tone
+        kind: single
+        label: 基调
+        order: 12
+        page: style
+      - allowNone: false
+        defaultId: 3e3e6335-662b-4b0d-bd86-8d7195f7363e
+        hidden: false
+        id: main-style
+        kind: single
+        label: 主文风
+        order: 13
+        page: style
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: style-extra
+        kind: toggles
+        label: 风格增强
+        order: 14
+        page: style
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: expression-constraints
+        kind: toggles
+        label: 表达设置
+        order: 15
+        page: style
+      - allowNone: false
+        defaultId: ''
+        hidden: true
+        id: beautify
+        kind: toggles
+        label: 美化
+        order: 16
+        page: style
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: preference
+        kind: builtin
+        label: 全局设定
+        order: 17
+        page: custom-settings
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: user-additional
+        kind: builtin
+        label: 用户附加设定
+        order: 18
+        page: custom-settings
+      - allowNone: false
+        defaultId: 9f88c31c-5a0e-4ec3-835f-f072a90ed0b6
+        hidden: false
+        id: nsfw-mode
+        kind: single
+        label: NSFW模式
+        order: 19
+        page: style
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: nsfw-extra
+        kind: toggles
+        label: NSFW可选
+        order: 20
+        page: style
+      - allowNone: false
+        defaultId: ''
+        hidden: true
+        id: char-appearance
+        kind: single
+        label: 角色面板外貌
+        order: 21
+        page: style
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: models
+        kind: builtin
+        label: 模型与连接
+        order: 22
+        page: tools
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: streaming
+        kind: builtin
+        label: 流式输出
+        order: 23
+        page: tools
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: helpers
+        kind: toggles
+        label: 回复辅助
+        order: 24
+        page: tools
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: entry-points
+        kind: builtin
+        label: 设置入口
+        order: 25
+        page: tools
+      - allowNone: false
+        defaultId: ''
+        hidden: false
+        id: unclassified
+        kind: toggles
+        label: 未分类条目
+        order: 26
+        page: tools
+      pages:
+      - hidden: false
+        id: daily
+        label: 日常调整
+        order: 0
+      - hidden: false
+        id: custom-settings
+        label: 自定义设定
+        order: 1
+      - hidden: false
+        id: style
+        label: 文风与表达
+        order: 2
+      - hidden: false
+        id: tools
+        label: 模型与工具
+        order: 3
+      trash: []
+      version: 1
+    destined_discussion:
+      version: 6
+    regex_scripts:
+    - id: a938005a-0beb-48bd-b015-564d7fd9850a
+      scriptName: Gemini 输入拦截提示
+      disabled: false
+      runOnEdit: false
+      findRegex: /^\s*blockReason:[ \t]*PROHIBITED_CONTENT(?:\s+blockReasonMessage:[ \t]*[^\r\n]*)?\s*$/i
+      replaceString: 本轮输入被渠道拦截，未生成剧情（PROHIBITED_CONTENT）。
+      trimStrings: []
+      placement:
+      - 2
+      substituteRegex: 0
+      minDepth: null
+      maxDepth: null
+      markdownOnly: true
+      promptOnly: false
+    - id: 27cb54ca-593d-48f2-ac5c-035c7b3e88f0
+      scriptName: 思维链引用标签转义
+      disabled: false
+      runOnEdit: false
+      findRegex: /<(?!\/?(?:thinking|think|recorder_thinking)\b[^>]*>[ \t]*\r?$)([^<>\r\n]+)>(?=[\s\S]*?^[ \t]*<\/(?:thinking|think|recorder_thinking)>[
+        \t]*\r?$)/gmi
+      replaceString: $1
+      trimStrings: []
+      placement:
+      - 2
+      substituteRegex: 0
+      minDepth: null
+      maxDepth: null
+      markdownOnly: true
+      promptOnly: false
+    - id: 1b6fe649-9da6-56f1-b8e3-ff3b36682531
+      scriptName: 旧楼层思维链展示
+      disabled: false
+      runOnEdit: false
+      findRegex: /<(?:thinking|think)\b[^>]*>([\s\S]*?)<\/(?:thinking|think)>/gi
+      replaceString: "```\n<body>\n<style>\n  /* —— 思维链 折叠卡片:与正文美化的 .action-panel/.char-panel 等保持同一视觉语言 —— */\n  .cot-collapse\
+        \ {\n    --cot-accent: #b794f4;\n    position: relative;\n    margin: 12px 0;\n    border-radius: 12px;\n    overflow:\
+        \ hidden;\n    background: linear-gradient(155deg,\n      rgba(20, 16, 32, 0.78) 0%,\n      rgba(28, 22, 44, 0.72)\
+        \ 60%,\n      rgba(20, 16, 32, 0.82) 100%);\n    backdrop-filter: blur(18px) saturate(180%);\n    -webkit-backdrop-filter:\
+        \ blur(18px) saturate(180%);\n    border: 1px solid rgba(255, 255, 255, 0.08);\n    box-shadow:\n      0 14px 44px\
+        \ rgba(0, 0, 0, 0.42),\n      0 1px 0 rgba(255, 255, 255, 0.06) inset,\n      0 -1px 0 rgba(0, 0, 0, 0.25) inset;\n\
+        \    color: #e8d5b7;\n    animation: cot-panel-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;\n    transition:\
+        \ transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;\n  }\n  .cot-collapse:hover {\n    transform:\
+        \ translateY(-2px);\n    border-color: rgba(255, 255, 255, 0.16);\n    box-shadow:\n      0 22px 56px rgba(0, 0, 0,\
+        \ 0.5),\n      0 0 0 1px var(--cot-accent) inset,\n      0 1px 0 rgba(255, 255, 255, 0.08) inset;\n  }\n  @keyframes\
+        \ cot-panel-in {\n    from { opacity: 0; transform: translateY(12px); }\n    to { opacity: 1; transform: translateY(0);\
+        \ }\n  }\n\n  /* 顶部流光带 */\n  .cot-collapse::before {\n    content: '';\n    position: absolute;\n    top: 0; left:\
+        \ 0; right: 0;\n    height: 2px;\n    background: linear-gradient(90deg,\n      transparent 0%,\n      var(--cot-accent)\
+        \ 30%,\n      color-mix(in srgb, var(--cot-accent) 70%, white) 50%,\n      var(--cot-accent) 70%,\n      transparent\
+        \ 100%);\n    background-size: 250% 100%;\n    animation: cot-panel-shimmer 6s ease-in-out infinite;\n    z-index:\
+        \ 1;\n  }\n  @keyframes cot-panel-shimmer {\n    0%, 100% { background-position: 0% 0; }\n    50% { background-position:\
+        \ 100% 0; }\n  }\n\n  /* 头部 */\n  .cot-collapse > summary.cot-collapse-head {\n    list-style: none;\n    display:\
+        \ flex;\n    align-items: center;\n    gap: 9px;\n    padding: 9px 14px;\n    cursor: pointer;\n    user-select: none;\n\
+        \    background: linear-gradient(135deg,\n      rgba(255, 255, 255, 0.04) 0%,\n      rgba(255, 255, 255, 0.02) 50%,\n\
+        \      rgba(255, 255, 255, 0.06) 100%);\n    border-bottom: 1px solid rgba(255, 255, 255, 0.06);\n    transition:\
+        \ background 0.25s ease;\n  }\n  .cot-collapse > summary.cot-collapse-head::-webkit-details-marker { display: none;\
+        \ }\n  .cot-collapse > summary.cot-collapse-head::marker { content: ''; }\n  .cot-collapse > summary.cot-collapse-head:hover\
+        \ {\n    background: linear-gradient(135deg,\n      rgba(255, 255, 255, 0.08) 0%,\n      rgba(255, 255, 255, 0.04)\
+        \ 50%,\n      rgba(255, 255, 255, 0.10) 100%);\n  }\n  .cot-collapse-icon {\n    font-size: 1.05em;\n    color: var(--cot-accent);\n\
+        \    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--cot-accent) 60%, transparent));\n  }\n  .cot-collapse-title\
+        \ {\n    flex: 1;\n    font-family: 'Cinzel', 'Noto Serif SC', serif;\n    font-size: 0.98em;\n    font-weight: 700;\n\
+        \    letter-spacing: 1.2px;\n    color: var(--cot-accent);\n    text-shadow: 0 0 14px color-mix(in srgb, var(--cot-accent)\
+        \ 35%, transparent);\n    word-break: break-word;\n  }\n  .cot-collapse-toggle {\n    color: var(--cot-accent);\n\
+        \    opacity: 0.7;\n    font-size: 0.82em;\n    font-family: ui-monospace, SFMono-Regular, monospace;\n    letter-spacing:\
+        \ 0.4px;\n    transition: opacity 0.2s ease;\n  }\n  .cot-collapse > summary.cot-collapse-head:hover .cot-collapse-toggle\
+        \ { opacity: 1; }\n  .cot-collapse-toggle::before { content: '▸ 展开'; }\n  .cot-collapse[open] > summary.cot-collapse-head\
+        \ .cot-collapse-toggle::before { content: '▾ 收起'; }\n\n  /* 内容区 */\n  .cot-collapse-body {\n    padding: 12px 14px;\n\
+        \    white-space: pre-wrap;\n    word-break: break-word;\n    font-size: 0.86em;\n    line-height: 1.75;\n    color:\
+        \ #e8d5b7;\n    font-family: ui-monospace, 'JetBrains Mono', 'Source Code Pro', Consolas, monospace;\n    max-height:\
+        \ 520px;\n    overflow-y: auto;\n    background: rgba(0, 0, 0, 0.12);\n  }\n  .cot-collapse-body::-webkit-scrollbar\
+        \ { width: 5px; }\n  .cot-collapse-body::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.18); border-radius:\
+        \ 3px; }\n  .cot-collapse-body::-webkit-scrollbar-thumb {\n    background: color-mix(in srgb, var(--cot-accent) 40%,\
+        \ transparent);\n    border-radius: 3px;\n  }\n  .cot-collapse-body::-webkit-scrollbar-thumb:hover {\n    background:\
+        \ color-mix(in srgb, var(--cot-accent) 65%, transparent);\n  }\n\n  /* 日间模式:与正文美化保持同一暖色调\n     由于 思维链 渲染位置可能在正文美化\
+        \ body 之外,[data-theme='light'] 选择器不一定能命中,\n     因此同时支持 .cot-theme-light 显式类(由内嵌脚本根据 localStorage 'rb-theme' 设置) */\n\
+        \  [data-theme='light'] .cot-collapse,\n  .cot-collapse.cot-theme-light {\n    background: linear-gradient(155deg,\n\
+        \      rgba(255, 250, 240, 0.92) 0%,\n      rgba(248, 240, 222, 0.86) 55%,\n      rgba(252, 244, 228, 0.94) 100%);\n\
+        \    border: 1px solid rgba(160, 127, 72, 0.28);\n    color: #3a2f24;\n    box-shadow:\n      0 8px 28px rgba(101,\
+        \ 75, 38, 0.14),\n      0 1px 0 rgba(255, 255, 255, 0.6) inset,\n      0 -1px 0 rgba(101, 75, 38, 0.06) inset;\n \
+        \ }\n  [data-theme='light'] .cot-collapse:hover,\n  .cot-collapse.cot-theme-light:hover {\n    border-color: rgba(160,\
+        \ 127, 72, 0.45);\n    box-shadow:\n      0 16px 40px rgba(101, 75, 38, 0.20),\n      0 0 0 1px var(--cot-accent)\
+        \ inset,\n      0 1px 0 rgba(255, 255, 255, 0.7) inset;\n  }\n  [data-theme='light'] .cot-collapse > summary.cot-collapse-head,\n\
+        \  .cot-collapse.cot-theme-light > summary.cot-collapse-head {\n    background: linear-gradient(135deg,\n      rgba(168,\
+        \ 153, 104, 0.10) 0%,\n      rgba(168, 153, 104, 0.05) 50%,\n      rgba(168, 153, 104, 0.14) 100%);\n    border-bottom:\
+        \ 1px solid rgba(160, 127, 72, 0.20);\n  }\n  [data-theme='light'] .cot-collapse > summary.cot-collapse-head:hover,\n\
+        \  .cot-collapse.cot-theme-light > summary.cot-collapse-head:hover {\n    background: linear-gradient(135deg,\n  \
+        \    rgba(168, 153, 104, 0.16) 0%,\n      rgba(168, 153, 104, 0.08) 50%,\n      rgba(168, 153, 104, 0.22) 100%);\n\
+        \  }\n  [data-theme='light'] .cot-collapse .cot-collapse-icon,\n  .cot-collapse.cot-theme-light .cot-collapse-icon\
+        \ {\n    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--cot-accent) 35%, transparent));\n  }\n  [data-theme='light']\
+        \ .cot-collapse .cot-collapse-title,\n  .cot-collapse.cot-theme-light .cot-collapse-title {\n    color: color-mix(in\
+        \ srgb, var(--cot-accent) 75%, #1a0f00);\n    text-shadow: 0 0 10px color-mix(in srgb, var(--cot-accent) 18%, transparent);\n\
+        \  }\n  [data-theme='light'] .cot-collapse .cot-collapse-body,\n  .cot-collapse.cot-theme-light .cot-collapse-body\
+        \ {\n    background: rgba(168, 153, 104, 0.07);\n    color: #3a2f24;\n  }\n  [data-theme='light'] .cot-collapse .cot-collapse-body::-webkit-scrollbar-track,\n\
+        \  .cot-collapse.cot-theme-light .cot-collapse-body::-webkit-scrollbar-track {\n    background: rgba(168, 153, 104,\
+        \ 0.12);\n  }\n\n  /* 移动端 */\n  @media (max-width: 600px) {\n    .cot-collapse { margin: 9px 0; }\n    .cot-collapse\
+        \ > summary.cot-collapse-head { padding: 7px 11px; gap: 7px; }\n    .cot-collapse-title { font-size: 0.92em; letter-spacing:\
+        \ 0.8px; }\n    .cot-collapse-body {\n      padding: 9px 12px;\n      font-size: 0.82em;\n      line-height: 1.7;\n\
+        \      max-height: 380px;\n    }\n  }\n</style>\n<details class=\"cot-collapse\">\n  <summary class=\"cot-collapse-head\"\
+        >\n    <i class=\"cot-collapse-icon fa-solid fa-brain\"></i>\n    <span class=\"cot-collapse-title\">思维链 · Recorder\
+        \ 推演</span>\n    <span class=\"cot-collapse-toggle\"></span>\n  </summary>\n  <div class=\"cot-collapse-body\">$1</div>\n\
+        </details>\n<script>\n  // 主题同步:由于思维链可能渲染在 正文美化 body 之外,无法依赖 [data-theme='light'] CSS 选择器,\n  // 因此读取 正文美化 写入的 localStorage\
+        \ 'rb-theme' 并显式给 .cot-collapse 元素加 class。\n  (function () {\n    function readTheme() {\n      try {\n        const\
+        \ v = localStorage.getItem('rb-theme');\n        if (v === 'light' || v === 'dark') return v;\n      } catch (e) {\
+        \ /* private mode / disabled */ }\n      // 回退:OS 偏好\n      try {\n        if (window.matchMedia && window.matchMedia('(prefers-color-scheme:\
+        \ light)').matches) return 'light';\n      } catch (e) { /* ignore */ }\n      return 'dark';\n    }\n    function\
+        \ syncCotTheme() {\n      const light = readTheme() === 'light';\n      const nodes = document.querySelectorAll('.cot-collapse');\n\
+        \      for (let i = 0; i < nodes.length; i++) {\n        nodes[i].classList.toggle('cot-theme-light', light);\n  \
+        \    }\n    }\n    syncCotTheme();\n    // 仅注册一次的轮询,捕捉用户在 正文美化 上的切换\n    if (!window.__cotThemeSyncRegistered) {\n\
+        \      window.__cotThemeSyncRegistered = true;\n      setInterval(syncCotTheme, 1500);\n      // 跨标签页变更时也响应\n    \
+        \  window.addEventListener('storage', function (e) {\n        if (e && e.key === 'rb-theme') syncCotTheme();\n   \
+        \   });\n    }\n  })();\n</script>\n</body>\n```\n"
+      trimStrings: []
+      placement:
+      - 2
+      substituteRegex: 0
+      minDepth: null
+      maxDepth: 1
+      markdownOnly: true
+      promptOnly: false
+    - id: e01339d9-b1d3-5c15-8474-28656f497f8c
+      scriptName: 思维链不发送
+      disabled: false
+      runOnEdit: false
+      findRegex: /<(thinking|think|recorder_thinking)\b[^>]*>[\s\S]*?<\/\1>/gi
+      replaceString: ''
+      trimStrings: []
+      placement:
+      - 2
+      substituteRegex: 0
+      minDepth: null
+      maxDepth: null
+      markdownOnly: false
+      promptOnly: true
+    - id: f0d276f0-bf54-5180-81ca-41e9c842f583
+      scriptName: 局部检查与变量不发送
+      disabled: false
+      runOnEdit: false
+      findRegex: /<!--[\s\S]*?-->|<UpdateVariable\b[^>]*>[\s\S]*?<\/UpdateVariable>/gi
+      replaceString: ''
+      trimStrings: []
+      placement:
+      - 2
+      substituteRegex: 0
+      minDepth: null
+      maxDepth: null
+      markdownOnly: false
+      promptOnly: true
+    - id: 3de263bb-a944-59c3-97b8-0975fc326243
+      scriptName: 行动选项不发送
+      disabled: false
+      runOnEdit: false
+      findRegex: /<(?:action_options|options)>[\s\S]*?<\/(?:action_options|options)>/gi
+      replaceString: ''
+      trimStrings: []
+      placement:
+      - 2
+      substituteRegex: 0
+      minDepth: null
+      maxDepth: null
+      markdownOnly: false
+      promptOnly: true
+    - id: 5bfd47d4-84a9-5de9-a50f-3b4521f3485b
+      scriptName: 远层仅发送摘要
+      disabled: false
+      runOnEdit: false
+      findRegex: /^[\s\S]*?(<summary>[\s\S]*?<\/summary>)[\s\S]*$/i
+      replaceString: $1
+      trimStrings: []
+      placement:
+      - 2
+      substituteRegex: 0
+      minDepth: 6
+      maxDepth: null
+      markdownOnly: false
+      promptOnly: true
+    - id: 8b799534-e847-4428-9bce-13873f9104dd
+      scriptName: 正文包装仅显示内容
+      disabled: false
+      runOnEdit: false
+      findRegex: /<\/?(?:recorder_output|recorder_body|recorder_after_format)\b[^>]*>|<recorder_done\s*\/>/gi
+      replaceString: ''
+      trimStrings: []
+      placement:
+      - 2
+      substituteRegex: 0
+      minDepth: null
+      maxDepth: null
+      markdownOnly: true
+      promptOnly: false
+    - id: 7e9db699-2deb-445c-9167-5977f29093c8
+      scriptName: 历史剥离正文包装
+      disabled: false
+      runOnEdit: false
+      findRegex: /<\/?(?:recorder_output|recorder_body|recorder_after_format)\b[^>]*>|<recorder_done\s*\/>/gi
+      replaceString: ''
+      trimStrings: []
+      placement:
+      - 2
+      substituteRegex: 0
+      minDepth: null
+      maxDepth: null
+      markdownOnly: false
+      promptOnly: true
+    tavern_helper:
+      scripts:
+      - name: 【本格修仙】条目宏兼容
+        id: 7be4b3c2-9182-4ebc-b661-52b46f3dd371
+        type: script
+        enabled: true
+        data: {}
+        button:
+          enabled: false
+          buttons: []
+        export_with:
+          data: true
+          button: false
+        info: 使用酒馆本机宏解析器展开本预设条目。
+        本地正文: 脚本/条目宏兼容.js
+      - button:
+          buttons: []
+          enabled: false
+        data:
+          protocol_version: 1
+        enabled: true
+        export_with:
+          button: true
+          data: true
+        id: c5caad04-1ce4-453e-9ba2-624f71c45028
+        info: '思路参考：青空莉的「压缩相邻消息」、Deepsleep的「梦鲸思客消息处理」。
+
+          结合本预设原有的 SPreset 后处理流程重新实现。'
+        name: 【命定之诗】消息后处理
+        type: script
+        本地正文: 脚本/消息后处理.js
+      - button:
+          buttons: []
+          enabled: true
+        data: {}
+        enabled: true
+        export_with:
+          button: true
+          data: true
+        id: 7a1a0b9a-3778-4aae-ab43-dd03f36ee89f
+        info: '参考：@shiyue137的酒馆思维链清洗
+
+          Firefox兼容修复：@蝦米'
+        name: 【命定之诗】思维链美化
+        type: script
+        本地正文: 脚本/思维链美化.js
+      - button:
+          buttons:
+          - name: 命定预设助手
+            visible: false
+          enabled: true
+        data:
+          configuration_library:
+            activeId: null
+            items: []
+            pendingWorld: null
+            recovery: null
+            version: 1
+          connection_link:
+            bindings:
+              Claude: null
+              DeepSeek: null
+              Gemini: null
+              model:efad9527-fae8-4034-82d8-bfcc92a563f3: null
+            enabled: false
+          custom_models:
+          - id: model:efad9527-fae8-4034-82d8-bfcc92a563f3
+            ids:
+            - 45ffeef6-91a8-4913-acbb-187d7d70949a
+            - 18f79c2d-cf5b-464d-8e93-ecda183def36
+            - 7cf8d294-ae3b-45a4-8290-c2a40190cbec
+            label: glm
+            tailBaseline:
+              content: "VOID: \n在原生 reasoning_content 通道中以`<think>`为开头，严格按 <think_format> 的格式完成步骤。\n思考中仅含结论、依据、状态与承诺，不进行任何草稿与多余思考。\n\
+                思考完成后，正式输出首字符为`<recorder_output>`，首子节点为`<recorder_body>`，输出完整的 XML 文档。\n正文不重复主思维链；面板前的局部计算注释仍按 <gametxt_module_protocols>\
+                \ 执行，并紧接对应面板与叙事。"
+              role: system
+            tailMode: no-prefill
+          entry_points:
+            floating_orb: true
+            input_button: false
+            wand_menu: false
+          managed_values:
+            body_language: 简体中文
+            combat_rounds: '1'
+            dialogue_ratio: '40'
+            dialogue_round_trips: '2'
+            global_settings: []
+            length_mode: range
+            max_hanzi: '2500'
+            min_hanzi: '1500'
+            narration_person: third
+            thinking_language: 简体中文
+            user_additional_settings:
+            - enabled: true
+              id: additional-default:1
+              text: 避免将<user>的言行描述成过于自信，不自量力的爽文/俗套小说主角
+            - enabled: true
+              id: additional-default:2
+              text: 避免将<user>言行描述为支配与命令等不平等权力关系内容
+            - enabled: true
+              id: additional-default:3
+              text: 除非人设明确写明，避免将<user>的言行写得油腻轻浮、刻板说教或故作深沉
+          managed_values_version: 4
+          model_tail_modes:
+            Gemini: no-prefill
+          style_structure_version: 1
+        enabled: true
+        export_with:
+          button: true
+          data: true
+        id: 3a01f9c2-f6e8-4754-ad75-347741051662
+        info: ''
+        name: 【命定之诗】预设助手
+        type: script
+        本地正文: 脚本/Prime预设助手.js
+      variables: {}
+    cultivation_card:
+      id: bengexiuxian
+      version: 2026.12.11
+      prime: 2.4.2
+  frequency_penalty: 0
+  function_calling: false
+  group_nudge_prompt: ''
+  impersonation_prompt: '[Write your next reply from the point of view of {{user}}, using the chat history so far as a guideline
+    for the writing style of {{user}}. Write 1 reply only in internet RP style. Don''t write as {{char}} or system. Don''t
+    describe actions of {{char}}.]'
+  inline_image_quality: auto
+  max_context_unlocked: true
+  media_inlining: false
+  min_p: 0
+  n: 1
+  names_behavior: 0
+  new_chat_prompt: ''
+  new_example_chat_prompt: ''
+  new_group_chat_prompt: ''
+  openai_max_context: 2000000
+  openai_max_tokens: 60000
+  personality_format: '[{{char}}''s personality: {{personality}}]'
+  presence_penalty: 0
+  prompt_order:
+  - character_id: 100001
+    order:
+    - enabled: true
+      identifier: 03adb1e6-e613-48ad-844e-035444017ec4
+    - enabled: false
+      identifier: 77302724-02ff-406e-a104-4702ded1230a
+    - enabled: true
+      identifier: 4b61fcc0-7e06-4d7e-8c43-6480f4649a85
+    - enabled: false
+      identifier: 6691f61f-7fc0-4d79-8c04-f6167eeab395
+    - enabled: true
+      identifier: 0354ab2d-2cc8-40cf-ad23-6a70455efec3
+    - enabled: true
+      identifier: 2670f668-f6dc-4380-80cd-822320607e7b
+    - enabled: false
+      identifier: 4ebb1755-ee24-496d-8d62-52a61a930ad2
+    - enabled: true
+      identifier: 8a5ba9bd-22f3-46f7-9660-8765d5e64e61
+    - enabled: false
+      identifier: bbb493a3-dbd7-4545-b871-af66b6375810
+    - enabled: true
+      identifier: 569c08b2-3ac3-4b7c-a0cc-d3d5d75a66ad
+    - identifier: bengexiuxian-peaceful
+      enabled: false
+    - enabled: true
+      identifier: ecc2c6ea-0d97-4640-8aa4-2ff1544e688f
+    - enabled: false
+      identifier: 45ffeef6-91a8-4913-acbb-187d7d70949a
+    - enabled: false
+      identifier: 043ce90e-42b6-4f00-be11-a704c63684f8
+    - enabled: false
+      identifier: 889ae158-3205-4070-b95a-258c2488282f
+    - enabled: true
+      identifier: dafd56fc-9b51-4936-98b5-bc16f7c37db9
+    - enabled: true
+      identifier: worldInfoBefore
+    - enabled: true
+      identifier: 1a89dc9a-f80a-453b-be7d-d685b40778a2
+    - enabled: true
+      identifier: personaDescription
+    - enabled: true
+      identifier: b85ed092-7ec1-4a17-91c7-e2820bc569d3
+    - enabled: true
+      identifier: charDescription
+    - enabled: true
+      identifier: charPersonality
+    - enabled: true
+      identifier: scenario
+    - enabled: true
+      identifier: worldInfoAfter
+    - enabled: true
+      identifier: dialogueExamples
+    - enabled: true
+      identifier: f6ea6fcd-9fee-4f85-a4a4-5cc8556dd23c
+    - enabled: true
+      identifier: chatHistory
+    - enabled: true
+      identifier: ac4b2615-382f-4d26-b526-946cc90d6447
+    - enabled: true
+      identifier: eea4da73-cbc0-49c0-8907-59f90420826e
+    - enabled: true
+      identifier: 3201a47c-47a4-4120-9360-445b4a399c14
+    - enabled: false
+      identifier: 3de438b0-7e87-4664-8594-f90df1c3a027
+    - enabled: false
+      identifier: e50a8252-ed29-43a9-9f32-636bfb867c1e
+    - enabled: true
+      identifier: ad82e076-229e-4982-bc7c-8390420b68b6
+    - identifier: bengexiuxian-advance-tone
+      enabled: false
+    - enabled: true
+      identifier: 3e3e6335-662b-4b0d-bd86-8d7195f7363e
+    - enabled: true
+      identifier: 88464188-60f0-491a-ac07-a634a40e6265
+    - enabled: true
+      identifier: 0b9e1c34-83ba-499d-a78f-09bf25d07b06
+    - enabled: true
+      identifier: 9f88c31c-5a0e-4ec3-835f-f072a90ed0b6
+    - enabled: false
+      identifier: 6ca3ad39-0a35-475d-a645-8d2893868872
+    - enabled: true
+      identifier: dcca437d-5a75-4f56-ba91-ed69f849031c
+    - enabled: true
+      identifier: 1b480929-a5dc-496f-bc02-529f0e896b2e
+    - identifier: bengexiuxian-vocabulary
+      enabled: true
+    - enabled: false
+      identifier: f81de893-dc60-4682-96e4-6a374bde513d
+    - enabled: true
+      identifier: a9210bec-f396-4799-a096-0bccc69e0996
+    - enabled: true
+      identifier: 928d98d6-2128-4f9d-8406-440fa2d70f87
+    - enabled: true
+      identifier: a1acb123-3786-41d4-9287-ff3499d7895a
+    - enabled: false
+      identifier: 5296c1fd-da3b-4d55-9fca-3e8f8dff46b8
+    - enabled: true
+      identifier: 15a38201-7025-4b2c-b0df-d9eba7147bd2
+    - enabled: false
+      identifier: 6c746d0d-fd50-40c9-8488-88de250e9ea8
+    - enabled: true
+      identifier: 0f021cf0-c39f-400b-bd93-982caff67f62
+    - enabled: false
+      identifier: 9c4ef2a1-949c-41b1-b821-4197b705380a
+    - enabled: false
+      identifier: 09e69bd8-1576-4e1e-87a2-5daeb49ea4a3
+    - enabled: true
+      identifier: 31f1341f-e48c-415e-b917-207d46ea5e77
+    - enabled: true
+      identifier: 138bdad2-d0b5-42d9-9af9-09a4b9b8d6b7
+    - enabled: false
+      identifier: 30f70049-47c8-479d-8e16-79bde1ee5239
+    - enabled: false
+      identifier: e5e96cc0-b3b0-4061-b3c8-b7d7ba087b0e
+    - enabled: true
+      identifier: 500cd665-3383-4560-832d-900da674c50f
+    - enabled: false
+      identifier: 87053b89-8f2f-4f4d-9096-9c750ecc4e27
+    - enabled: true
+      identifier: 49524930-ad3f-4499-a300-564c5e995159
+    - enabled: true
+      identifier: f7feb57e-6fd8-4c7a-b872-cdc3980f62e4
+    - enabled: true
+      identifier: 900cb71c-f6a6-441f-a78c-056ddfc8db10
+    - enabled: false
+      identifier: 85c7f45b-e3b4-430c-bbab-822498d93de2
+    - enabled: true
+      identifier: 9103b46e-5810-4ed9-b06e-4365070fca35
+    - enabled: true
+      identifier: fae61edb-c404-4640-8371-71fa654f81e6
+    - enabled: true
+      identifier: e8ead062-215f-419a-bfe1-95620672533b
+    - enabled: true
+      identifier: 7ecc16c0-7a77-468f-92e2-8154e508cf2c
+    - enabled: false
+      identifier: 18f79c2d-cf5b-464d-8e93-ecda183def36
+    - enabled: false
+      identifier: 288f30b6-b600-4024-a947-957e597f99c6
+    - enabled: false
+      identifier: 4417cb2c-621d-41a7-8684-353c1d2502c1
+    - enabled: true
+      identifier: a7c417bc-d976-414f-a507-f142833d1b3e
+    - enabled: false
+      identifier: 7cf8d294-ae3b-45a4-8290-c2a40190cbec
+    - enabled: false
+      identifier: 6dd3dc6c-f7cd-4f7c-9a92-552940f12646
+    - enabled: false
+      identifier: ba5857a5-b277-4412-9f4a-67d157087626
+    - enabled: false
+      identifier: 771b8391-c2d9-428e-8a36-9871cdb41c50
+    - enabled: true
+      identifier: 8f1a8391-1cb6-46fc-bc47-11bcb0fc256f
+    - enabled: false
+      identifier: 22349298-676f-4e54-b9d5-1804242dd414
+    - enabled: false
+      identifier: 9439d30d-d279-4fdc-be8e-d81ef68bb31b
+    - enabled: false
+      identifier: destined-discussion-toggle
+  prompts:
+  - enabled: true
+    extra:
+      destined_ui:
+        control: readonly
+        order: 0
+        protected: true
+        section: system
+        version: 1
+    forbid_overrides: false
+    identifier: 03adb1e6-e613-48ad-844e-035444017ec4
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 📚 宏与变量
+    role: system
+    system_prompt: false
+    本地正文: 条目/📚 宏与变量.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: managed-content
+        order: 5
+        protected: false
+        section: system
+        version: 1
+    forbid_overrides: false
+    identifier: 77302724-02ff-406e-a104-4702ded1230a
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧩 全局设定
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧩 全局设定.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: managed-content
+        order: 5
+        protected: false
+        section: content
+        version: 1
+    forbid_overrides: false
+    identifier: 4b61fcc0-7e06-4d7e-8c43-6480f4649a85
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: ⚙️ 用户附加设定
+    role: system
+    system_prompt: false
+    本地正文: 条目/⚙️ 用户附加设定.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        description: 允许按人设与既有意图自然续写玩家角色的日常台词和反应，但不代作重大或不可逆决定。
+        group: actor-control
+        order: 20
+        protected: false
+        section: narrative
+        version: 1
+    forbid_overrides: false
+    identifier: 6691f61f-7fc0-4d79-8c04-f6167eeab395
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: ⚙️ 允许抢话
+    role: system
+    system_prompt: false
+    本地正文: 条目/⚙️ 允许抢话.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: single-option
+        description: 严格禁止替玩家角色新增台词、心理或自主动作，需要你拿主意时自动停在选择前。
+        group: actor-control
+        order: 20
+        protected: false
+        section: narrative
+        version: 1
+    forbid_overrides: false
+    identifier: 0354ab2d-2cc8-40cf-ad23-6a70455efec3
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: ⚙️ 禁止抢话
+    role: system
+    system_prompt: false
+    本地正文: 条目/⚙️ 禁止抢话.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: single-option
+        description: 将你输入的台词、想法与动作按原顺序自然融入正文，读起来像连贯完整的小说。
+        group: retelling
+        order: 20
+        protected: false
+        section: narrative
+        version: 1
+    forbid_overrides: false
+    identifier: 2670f668-f6dc-4380-80cd-822320607e7b
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧩 融入转述
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧩 融入转述.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        description: 不再重述你刚输入的台词、心理与动作，直接从外界反应和后续变化接着往下写。
+        group: retelling
+        order: 20
+        protected: false
+        section: narrative
+        version: 1
+    forbid_overrides: false
+    identifier: 4ebb1755-ee24-496d-8d62-52a61a930ad2
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧩 禁止转述
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧩 禁止转述.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: managed-field
+        order: 20
+        protected: false
+        section: output
+        version: 1
+    forbid_overrides: false
+    identifier: 8a5ba9bd-22f3-46f7-9660-8765d5e64e61
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: ⚙️ 对话量
+    role: system
+    system_prompt: false
+    本地正文: 条目/⚙️ 对话量.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: single-option
+        group: model-adapter
+        order: 10
+        protected: false
+        section: model
+        version: 1
+    forbid_overrides: false
+    identifier: ecc2c6ea-0d97-4640-8aa4-2ff1544e688f
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔌 Gemini头部
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔌 Gemini头部.txt
+  - enabled: false
+    extra:
+      destined_model:
+        id: model:efad9527-fae8-4034-82d8-bfcc92a563f3
+        part: head
+      destined_ui:
+        control: single-option
+        group: model-adapter
+        order: 10
+        protected: false
+        section: model
+        version: 1
+    forbid_overrides: false
+    identifier: 45ffeef6-91a8-4913-acbb-187d7d70949a
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔌 Glm头部
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔌 Glm头部.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        group: model-adapter
+        order: 10
+        protected: false
+        section: model
+        version: 1
+    forbid_overrides: false
+    identifier: 043ce90e-42b6-4f00-be11-a704c63684f8
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔌 Claude头部
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔌 Claude头部.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        group: model-adapter
+        order: 10
+        protected: false
+        section: model
+        version: 1
+    forbid_overrides: false
+    identifier: 889ae158-3205-4070-b95a-258c2488282f
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔌 DeepSeek头部
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔌 DeepSeek头部.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: readonly
+        order: 0
+        protected: true
+        section: system
+        version: 1
+    forbid_overrides: false
+    identifier: dafd56fc-9b51-4936-98b5-bc16f7c37db9
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 📚 输出协议
+    role: system
+    system_prompt: false
+    本地正文: 条目/📚 输出协议.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        order: 100
+        protected: false
+        section: other
+        version: 1
+    forbid_overrides: false
+    identifier: worldInfoBefore
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: true
+    name: 📚 角色定义前
+    role: system
+    system_prompt: true
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        order: 100
+        protected: false
+        section: other
+        version: 1
+    forbid_overrides: false
+    identifier: 1a89dc9a-f80a-453b-be7d-d685b40778a2
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 📚 用户开始
+    role: system
+    system_prompt: false
+    本地正文: 条目/📚 用户开始.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        order: 100
+        protected: false
+        section: other
+        version: 1
+    forbid_overrides: false
+    identifier: personaDescription
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: true
+    name: 📚 用户占位
+    role: system
+    system_prompt: true
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        order: 100
+        protected: false
+        section: other
+        version: 1
+    forbid_overrides: false
+    identifier: b85ed092-7ec1-4a17-91c7-e2820bc569d3
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 📚 用户结束
+    role: system
+    system_prompt: false
+    本地正文: 条目/📚 用户结束.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        order: 100
+        protected: false
+        section: other
+        version: 1
+    forbid_overrides: false
+    identifier: charDescription
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: true
+    name: 📚 角色描述
+    role: system
+    system_prompt: true
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        order: 100
+        protected: false
+        section: other
+        version: 1
+    forbid_overrides: false
+    identifier: charPersonality
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: true
+    name: 📚 角色性格
+    role: system
+    system_prompt: true
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        order: 100
+        protected: false
+        section: other
+        version: 1
+    forbid_overrides: false
+    identifier: scenario
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: true
+    name: 📚 角色场景
+    role: system
+    system_prompt: true
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        order: 100
+        protected: false
+        section: other
+        version: 1
+    forbid_overrides: false
+    identifier: worldInfoAfter
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: true
+    name: 📚 角色定义后
+    role: system
+    system_prompt: true
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        order: 100
+        protected: false
+        section: other
+        version: 1
+    forbid_overrides: false
+    identifier: dialogueExamples
+    marker: true
+    name: 📚 对话示例
+    role: system
+    system_prompt: true
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        order: 100
+        protected: false
+        section: other
+        version: 1
+    forbid_overrides: false
+    identifier: f6ea6fcd-9fee-4f85-a4a4-5cc8556dd23c
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 📚 世界结束/深度3~900/深度900以上
+    role: system
+    system_prompt: false
+    本地正文: 条目/📚 世界结束·深度3~900·深度900以上.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        order: 100
+        protected: false
+        section: other
+        version: 1
+    forbid_overrides: false
+    identifier: chatHistory
+    marker: true
+    name: 📚 历史记录
+    role: system
+    system_prompt: true
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        order: 100
+        protected: false
+        section: other
+        version: 1
+    forbid_overrides: false
+    identifier: ac4b2615-382f-4d26-b526-946cc90d6447
+    injection_depth: 2
+    injection_order: -1
+    injection_position: 1
+    marker: false
+    name: 📚 深度二
+    role: system
+    system_prompt: false
+    本地正文: 条目/📚 深度二.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        order: 100
+        protected: false
+        section: other
+        version: 1
+    forbid_overrides: false
+    identifier: eea4da73-cbc0-49c0-8907-59f90420826e
+    injection_depth: 900
+    injection_order: -1
+    injection_position: 1
+    marker: false
+    name: 📚 深度九百
+    role: system
+    system_prompt: false
+    本地正文: 条目/📚 深度九百.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        order: 100
+        protected: false
+        section: other
+        version: 1
+    forbid_overrides: false
+    identifier: 3201a47c-47a4-4120-9360-445b4a399c14
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 📚 历史结束/user输入位置/文风开始
+    role: system
+    system_prompt: false
+    本地正文: 条目/📚 历史结束·user输入位置·文风开始.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        description: 纯外部白描、不写心理活动；以略写为主、点到即止，保留鲜活对白，行文利落干脆。
+        group: base-tone
+        order: 20
+        protected: false
+        section: style
+        version: 1
+    forbid_overrides: false
+    identifier: 3de438b0-7e87-4664-8594-f90df1c3a027
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🎭 简笔叙事
+    role: system
+    system_prompt: false
+    本地正文: 条目/🎭 简笔叙事.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        description: 纯外部白描、不写心理活动；关键处详写动作经过与光影、器物、环境细节，画面感饱满扎实。
+        group: base-tone
+        order: 20
+        protected: false
+        section: style
+        version: 1
+    forbid_overrides: false
+    identifier: e50a8252-ed29-43a9-9f32-636bfb867c1e
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🎭 细节叙事
+    role: system
+    system_prompt: false
+    本地正文: 条目/🎭 细节叙事.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: single-option
+        description: 纯外部白描、不写心理活动，以自然舒展的现代书面语详略得当地叙事，适合大多数日常游玩。
+        group: base-tone
+        order: 20
+        protected: false
+        section: style
+        version: 1
+    forbid_overrides: false
+    identifier: ad82e076-229e-4982-bc7c-8390420b68b6
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🎭 舒展叙事
+    role: system
+    system_prompt: false
+    本地正文: 条目/🎭 舒展叙事.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: single-option
+        description: 浪漫明朗的高魔史诗笔调，兼顾壮阔奇观、英雄气势与同行日常的鲜活热闹，适合正统长篇冒险。
+        group: main-style
+        order: 20
+        protected: false
+        section: style
+        version: 1
+    forbid_overrides: false
+    identifier: 3e3e6335-662b-4b0d-bd86-8d7195f7363e
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: ✒️ 仙侠
+    role: system
+    system_prompt: false
+    本地正文: 条目/✒️ 仙侠.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        block: nsfw-mode
+        description: NSFW模式·男性向(二选一)
+        group: nsfw-mode
+        label: NSFW模式·男性向(二选一)
+        order: 1
+        version: 3
+    forbid_overrides: false
+    identifier: 9f88c31c-5a0e-4ec3-835f-f072a90ed0b6
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔥 NSFW模式·男性向(二选一)
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔥 NSFW模式·男性向(二选一).txt
+  - enabled: false
+    extra:
+      destined_ui:
+        block: nsfw-mode
+        description: NSFW模式·女性向(二选一)
+        group: nsfw-mode
+        label: NSFW模式·女性向(二选一)
+        order: 2
+        version: 3
+    forbid_overrides: false
+    identifier: 6ca3ad39-0a35-475d-a645-8d2893868872
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔥 NSFW模式·女性向(二选一)
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔥 NSFW模式·女性向(二选一).txt
+  - enabled: true
+    extra:
+      destined_ui:
+        block: nsfw-extra
+        description: NSFW模式·防发情
+        group: ''
+        label: 非亲密剧情
+        order: 3
+        version: 3
+    forbid_overrides: false
+    identifier: dcca437d-5a75-4f56-ba91-ed69f849031c
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔥 NSFW模式·防发情
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔥 NSFW模式·防发情.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        block: nsfw-extra
+        description: NSFW可选·SFW描写
+        group: ''
+        label: NSFW可选·SFW描写
+        order: 4
+        version: 3
+    forbid_overrides: false
+    identifier: 1b480929-a5dc-496f-bc02-529f0e896b2e
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔧 NSFW可选·SFW描写
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔧 NSFW可选·SFW描写.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        block: expression-constraints
+        description: 省略重复代词，保持指代清楚；需开启表达约束。
+        group: ''
+        label: ''
+        order: 3
+        version: 3
+    forbid_overrides: false
+    identifier: f81de893-dc60-4682-96e4-6a374bde513d
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔧 精简人称代词
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔧 精简人称代词.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        block: expression-constraints
+        description: 叙事与对白优先用约数，面板等必要数值保持精确；需开启表达约束。
+        group: ''
+        label: ''
+        order: 5
+        version: 3
+    forbid_overrides: false
+    identifier: a9210bec-f396-4799-a096-0bccc69e0996
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔧 减少无谓精确数字
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔧 减少无谓精确数字.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        block: expression-constraints
+        description: 总开关：启用基础表达规则及已勾选的细则。
+        group: ''
+        label: ''
+        order: 6
+        version: 3
+    forbid_overrides: false
+    identifier: 928d98d6-2128-4f9d-8406-440fa2d70f87
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧩 表达约束
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧩 表达约束.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: readonly
+        order: 0
+        protected: true
+        section: system
+        version: 1
+    forbid_overrides: false
+    identifier: a1acb123-3786-41d4-9287-ff3499d7895a
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 📚 文风结束/深度0~2位置
+    role: system
+    system_prompt: false
+    本地正文: 条目/📚 文风结束·深度0~2位置.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        description: 把你的输入当作剧情大纲按顺序展开为正文，补足场景过渡、角色回应与直接后果，不另加主线事件。
+        group: plot-pace
+        order: 20
+        protected: false
+        section: narrative
+        version: 1
+    forbid_overrides: false
+    identifier: 5296c1fd-da3b-4d55-9fca-3e8f8dff46b8
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧭 大纲展开
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧭 大纲展开.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        description: 严格区分角色认知边界，防止未见即知姓名、看穿伪装、读心或自动同步不在场发生过的事件。
+        order: 100
+        protected: false
+        section: narrative
+        version: 1
+    forbid_overrides: false
+    identifier: 15a38201-7025-4b2c-b0df-d9eba7147bd2
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧩 限制全知视角
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧩 限制全知视角.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: toggle
+        description: 写作前先梳理记忆与历史中与本轮相关的事实、约定和未完事项，减少长对话中的遗忘与吃设定。
+        order: 100
+        protected: false
+        section: system
+        version: 1
+    forbid_overrides: false
+    identifier: 6c746d0d-fd50-40c9-8488-88de250e9ea8
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧩 前情回顾
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧩 前情回顾.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        description: 在写作前自查前文与变量是否违背规则或已启用的表达约束，并直接列出本轮需要纠正的改法。
+        order: 100
+        protected: false
+        section: system
+        version: 1
+    forbid_overrides: false
+    identifier: 0f021cf0-c39f-400b-bd93-982caff67f62
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧩 自查修正
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧩 自查修正.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: toggle
+        description: 写作前先构思叙事技巧与电影化镜头调度并融入本轮正文，提升画面层次与表现力。
+        order: 100
+        protected: false
+        section: style
+        version: 1
+    forbid_overrides: false
+    identifier: 9c4ef2a1-949c-41b1-b821-4197b705380a
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧩 文笔强化
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧩 文笔强化.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: toggle
+        description: 写作前参考三部西方文学的叙事或对白技巧，并用自然现代汉语落实到正文，不生硬仿写译制腔。
+        order: 100
+        protected: false
+        section: style
+        version: 1
+    forbid_overrides: false
+    identifier: 09e69bd8-1576-4e1e-87a2-5daeb49ea4a3
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧩 书籍参考
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧩 书籍参考.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: managed-field
+        order: 10
+        protected: false
+        section: output
+        version: 1
+    forbid_overrides: false
+    identifier: 31f1341f-e48c-415e-b917-207d46ea5e77
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: ⚙️ 语言与字数
+    role: system
+    system_prompt: false
+    本地正文: 条目/⚙️ 语言与字数.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: managed-field
+        description: 固定正文的叙述人称与代词指代；关闭开关则不额外限定人称。
+        order: 40
+        protected: false
+        section: narrative
+        version: 1
+    forbid_overrides: false
+    identifier: 138bdad2-d0b5-42d9-9af9-09a4b9b8d6b7
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: ⚙️ 叙事人称
+    role: system
+    system_prompt: false
+    本地正文: 条目/⚙️ 叙事人称.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: toggle
+        description: 合适时可切镜展示玩家不在场的其他场景与人物动向，呈现群像世界，但角色间不会自动串通信息。
+        order: 100
+        protected: false
+        section: narrative
+        version: 1
+    forbid_overrides: false
+    identifier: 30f70049-47c8-479d-8e16-79bde1ee5239
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: ⚙️ 多视角
+    role: system
+    system_prompt: false
+    本地正文: 条目/⚙️ 多视角.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: toggle
+        description: 让剧情严格沿已有因果自然发展，减少无铺垫的巧合、强行反转或莫名其妙的突发插曲。
+        order: 100
+        protected: false
+        section: content
+        version: 1
+    forbid_overrides: false
+    identifier: e5e96cc0-b3b0-4061-b3c8-b7d7ba087b0e
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: ⚙️ 防转折
+    role: system
+    system_prompt: false
+    本地正文: 条目/⚙️ 防转折.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: single-option
+        description: 以具体的动作或环境事实干净收尾，不做总结升华、强行转折，也不在句末抛问题催促抉择。
+        group: ending
+        order: 20
+        protected: false
+        section: narrative
+        version: 1
+    forbid_overrides: false
+    identifier: 500cd665-3383-4560-832d-900da674c50f
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: ⚙️ 事实结尾
+    role: system
+    system_prompt: false
+    本地正文: 条目/⚙️ 事实结尾.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        description: 固定以在场其他角色的言行或环境事实收尾，不做总结升华或结尾反问，方便接着回应场面。
+        group: ending
+        order: 20
+        protected: false
+        section: narrative
+        version: 1
+    forbid_overrides: false
+    identifier: 87053b89-8f2f-4f4d-9096-9c750ecc4e27
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: ⚙️ 配角结尾
+    role: system
+    system_prompt: false
+    本地正文: 条目/⚙️ 配角结尾.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: toggle
+        order: 100
+        protected: false
+        section: output
+        version: 1
+    forbid_overrides: false
+    identifier: 49524930-ad3f-4499-a300-564c5e995159
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 📤 时间地点天气
+    role: system
+    system_prompt: false
+    本地正文: 条目/📤 时间地点天气.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: readonly
+        order: 0
+        protected: true
+        section: system
+        version: 1
+    forbid_overrides: false
+    identifier: f7feb57e-6fd8-4c7a-b872-cdc3980f62e4
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 📚 文本协议
+    role: system
+    system_prompt: false
+    本地正文: 条目/📚 文本协议.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: readonly
+        order: 0
+        protected: true
+        section: system
+        version: 1
+    forbid_overrides: false
+    identifier: 900cb71c-f6a6-441f-a78c-056ddfc8db10
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 📚 正文协议
+    role: system
+    system_prompt: false
+    本地正文: 条目/📚 正文协议.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        group: variable-mode
+        order: 20
+        protected: false
+        section: system
+        version: 1
+    forbid_overrides: false
+    identifier: 85c7f45b-e3b4-430c-bbab-822498d93de2
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧭变量主API(二选一)
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧭变量主API(二选一).txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: single-option
+        group: variable-mode
+        order: 20
+        protected: false
+        section: system
+        version: 1
+    forbid_overrides: false
+    identifier: 9103b46e-5810-4ed9-b06e-4365070fca35
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧭变量额外API(二选一)
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧭变量额外API(二选一).txt
+  - enabled: true
+    extra:
+      destined_ui:
+        block: after-body
+        description: 每次正文结束后附带 60–150 字短摘要，用于远层上下文压缩；与「总结设置」的后台世界书总结相互独立（开启此项后后台总结建议选 50/10）。若改用外部总结插件，可按插件要求关闭此项。
+        group: ''
+        label: 是否开启摘要
+        order: 0
+        version: 3
+    forbid_overrides: false
+    identifier: fae61edb-c404-4640-8371-71fa654f81e6
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 📋 回复摘要
+    role: system
+    system_prompt: false
+    本地正文: 条目/📋 回复摘要.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        block: input-options
+        description: 正文后给出以用户视角出发的行动建议。
+        group: input-options
+        label: 行动选项
+        order: 1
+        version: 3
+    forbid_overrides: false
+    identifier: e8ead062-215f-419a-bfe1-95620672533b
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🎯 行动选项
+    role: system
+    system_prompt: false
+    本地正文: 条目/🎯 行动选项.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: single-option
+        group: model-adapter
+        order: 10
+        protected: false
+        section: model
+        version: 1
+    forbid_overrides: false
+    identifier: 7ecc16c0-7a77-468f-92e2-8154e508cf2c
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧠 Gemini思维链
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧠 Gemini思维链.txt
+  - enabled: false
+    extra:
+      destined_model:
+        id: model:efad9527-fae8-4034-82d8-bfcc92a563f3
+        part: thinking
+      destined_ui:
+        control: single-option
+        group: model-adapter
+        order: 10
+        protected: false
+        section: model
+        version: 1
+    forbid_overrides: false
+    identifier: 18f79c2d-cf5b-464d-8e93-ecda183def36
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧠 Glm思维链
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧠 Glm思维链.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        group: model-adapter
+        order: 10
+        protected: false
+        section: model
+        version: 1
+    forbid_overrides: false
+    identifier: 288f30b6-b600-4024-a947-957e597f99c6
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧠 Claude思维链
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧠 Claude思维链.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        group: model-adapter
+        order: 10
+        protected: false
+        section: model
+        version: 1
+    forbid_overrides: false
+    identifier: 4417cb2c-621d-41a7-8684-353c1d2502c1
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧠 DeepSeek思维链
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧠 DeepSeek思维链.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: readonly
+        order: 0
+        protected: true
+        section: system
+        version: 1
+    forbid_overrides: false
+    identifier: a7c417bc-d976-414f-a507-f142833d1b3e
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 📚 最终输出格式
+    role: system
+    system_prompt: false
+    本地正文: 条目/📚 最终输出格式.txt
+  - enabled: false
+    extra:
+      destined_model:
+        id: model:efad9527-fae8-4034-82d8-bfcc92a563f3
+        part: tail
+      destined_ui:
+        control: single-option
+        group: model-adapter
+        order: 10
+        protected: false
+        section: model
+        version: 1
+    forbid_overrides: false
+    identifier: 7cf8d294-ae3b-45a4-8290-c2a40190cbec
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔌 Glm尾部
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔌 Glm尾部.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        group: model-adapter
+        order: 10
+        protected: false
+        section: model
+        version: 1
+    forbid_overrides: false
+    identifier: 6dd3dc6c-f7cd-4f7c-9a92-552940f12646
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔌 DeepSeek尾部
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔌 DeepSeek尾部.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        group: model-adapter
+        order: 10
+        protected: false
+        section: model
+        version: 1
+    forbid_overrides: false
+    identifier: ba5857a5-b277-4412-9f4a-67d157087626
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔌 Claude尾部
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔌 Claude尾部.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        group: model-adapter
+        order: 10
+        protected: false
+        section: model
+        version: 1
+    forbid_overrides: false
+    identifier: 771b8391-c2d9-428e-8a36-9871cdb41c50
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔌 Gemini预填充
+    role: assistant
+    system_prompt: false
+    本地正文: 条目/🔌 Gemini预填充.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        control: single-option
+        group: model-adapter
+        order: 10
+        protected: false
+        section: model
+        version: 1
+    forbid_overrides: false
+    identifier: 8f1a8391-1cb6-46fc-bc47-11bcb0fc256f
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔌 Gemini非预填充
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔌 Gemini非预填充.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        block: hidden
+        description: 只负责同步模式状态；实际讨论提示词位于原 Gemini 和公共协议条目。
+        group: ''
+        label: ''
+        order: 0
+        version: 3
+    forbid_overrides: false
+    identifier: destined-discussion-toggle
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 💬 讨论模式
+    role: system
+    system_prompt: false
+    本地正文: 条目/💬 讨论模式.txt
+  - content: ''
+    enabled: true
+    forbid_overrides: false
+    identifier: jailbreak
+    marker: false
+    name: 📚 历史后指令
+    role: system
+    system_prompt: true
+  - enabled: true
+    forbid_overrides: false
+    identifier: enhanceDefinitions
+    marker: false
+    name: 📚 角色定义增强
+    role: system
+    system_prompt: true
+    本地正文: 条目/📚 角色定义增强.txt
+  - content: ''
+    enabled: true
+    forbid_overrides: false
+    identifier: nsfw
+    marker: false
+    name: 📚 辅助提示
+    role: system
+    system_prompt: true
+  - enabled: true
+    forbid_overrides: false
+    identifier: main
+    marker: false
+    name: 📚 主提示
+    role: system
+    system_prompt: true
+    本地正文: 条目/📚 主提示.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        group: model-adapter
+        order: 10
+        protected: false
+        section: model
+        version: 1
+    forbid_overrides: false
+    identifier: 22349298-676f-4e54-b9d5-1804242dd414
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔌 Gemini工具一次调用
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔌 Gemini工具一次调用.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        control: single-option
+        group: model-adapter
+        order: 10
+        protected: false
+        section: model
+        version: 1
+    forbid_overrides: false
+    identifier: 9439d30d-d279-4fdc-be8e-d81ef68bb31b
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔌 Gemini工具两次调用
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔌 Gemini工具两次调用.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        block: difficulty
+        description: 🎚️简单难度(三选一)
+        group: difficulty
+        label: 🎚️简单难度(三选一)
+        order: 1
+        version: 3
+    forbid_overrides: false
+    identifier: bbb493a3-dbd7-4545-b871-af66b6375810
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🎚️简单难度(三选一)
+    role: system
+    system_prompt: false
+    本地正文: 条目/🎚️简单难度(三选一).txt
+  - enabled: true
+    extra:
+      destined_ui:
+        block: difficulty
+        description: 🎚️真实难度(三选一)
+        group: difficulty
+        label: 🎚️真实难度(三选一)
+        order: 2
+        version: 3
+    forbid_overrides: false
+    identifier: 569c08b2-3ac3-4b7c-a0cc-d3d5d75a66ad
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🎚️真实难度(三选一)
+    role: system
+    system_prompt: false
+    本地正文: 条目/🎚️真实难度(三选一).txt
+  - enabled: true
+    extra:
+      destined_ui:
+        block: style-extra
+        description: 要求对白鲜活有来回，对白多少随场景决定。
+        group: ''
+        label: ''
+        order: 0
+        version: 3
+    forbid_overrides: false
+    identifier: 88464188-60f0-491a-ac07-a634a40e6265
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧩 对白规范
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧩 对白规范.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        block: style-extra
+        description: 将世界与角色资料作背景依据，避免反复堆砌外貌、口癖与前文写过的描写。
+        group: ''
+        label: ''
+        order: 1
+        version: 3
+    forbid_overrides: false
+    identifier: 0b9e1c34-83ba-499d-a78f-09bf25d07b06
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🧩 设定使用
+    role: system
+    system_prompt: false
+    本地正文: 条目/🧩 设定使用.txt
+  - enabled: false
+    extra:
+      destined_ui:
+        version: 3
+        block: difficulty
+        label: 🎚️平然难度(三选一)
+        order: 9
+    forbid_overrides: false
+    identifier: bengexiuxian-peaceful
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🎚️平然难度(三选一)
+    role: system
+    system_prompt: false
+    本地正文: 条目/🎚️平然难度(三选一).txt
+  - enabled: false
+    extra:
+      destined_ui:
+        version: 3
+        block: style-extra
+        label: 进阶基调·轻松
+        order: 9
+    forbid_overrides: false
+    identifier: bengexiuxian-advance-tone
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🎭 进阶基调·轻松
+    role: system
+    system_prompt: false
+    本地正文: 条目/🎭 进阶基调·轻松.txt
+  - enabled: true
+    extra:
+      destined_ui:
+        version: 3
+        block: nsfw-extra
+        label: NSFW可选·词汇
+        order: 9
+    forbid_overrides: false
+    identifier: bengexiuxian-vocabulary
+    injection_depth: 4
+    injection_order: 100
+    injection_position: 0
+    marker: false
+    name: 🔧 NSFW可选·词汇
+    role: system
+    system_prompt: false
+    本地正文: 条目/🔧 NSFW可选·词汇.txt
+  reasoning_effort: low
+  repetition_penalty: 1
+  request_image_aspect_ratio: ''
+  request_image_resolution: ''
+  request_images: false
+  scenario_format: '[Circumstances and context of the dialogue: {{scenario}}]'
+  seed: -1
+  send_if_empty: ''
+  show_thoughts: true
+  squash_system_messages: false
+  stream_openai: true
+  temperature: 1
+  tool_call_recurse_limit: 5
+  tool_reasoning_mode: disabled
+  top_a: 0
   top_k: 64
-  压缩系统消息: false
-  推理强度: 自动
-  请求思维链: false
-  请求图片: false
-  启用函数调用: false
-  启用网络搜索: false
-  允许发送图片: 禁用
-  允许发送视频: false
-  角色名称前缀: 默认
-锚点: {}
-提示词:
-- 名称: ⚙️语言字数设置
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/⚙️语言字数设置
-- 名称: ⚙️ 头部输入噪声（Prime方式）
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/⚙️ 头部输入噪声（Prime方式）
-- 名称: 📚 宏与变量
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/📚 宏与变量
-- 名称: ⚙️ 用户附加设定
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/⚙️ 用户附加设定
-- 名称: ⚙️ 允许抢话
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/⚙️ 允许抢话
-- 名称: ⚙️ 禁止抢话
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/⚙️ 禁止抢话
-- 名称: 🧩 融入转述
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🧩 融入转述
-- 名称: 🧩 禁止转述
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🧩 禁止转述
-- 名称: ⚙️ 对话量
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/⚙️ 对话量
-- 名称: 🔌 Gemini头部
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🔌 Gemini头部
-- 名称: 🔌 Claude头部
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🔌 Claude头部
-- 名称: 🔌 Glm头部
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🔌 Glm头部
-- 名称: 🔌 DeepSeek头部
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🔌 DeepSeek头部
-- 名称: 📚 输出协议
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/📚 输出协议
-- id: 角色定义之前
-  启用: true
-- 名称: 📚 用户开始
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/📚 用户开始
-- id: 玩家描述
-  启用: true
-- 名称: 📚 用户结束
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/📚 用户结束
-- id: 角色描述
-  启用: true
-- id: 角色性格
-  启用: true
-- id: 情景
-  启用: true
-- id: 角色定义之后
-  启用: true
-- id: 对话示例
-  启用: true
-- 名称: 📚 世界结束·参考与记忆
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/📚 世界结束·参考与记忆
-- id: 聊天记录
-  启用: true
-- 名称: 📚 深度二
-  启用: true
-  插入位置:
-    类型: 聊天中
-    深度: 2
-    顺序: 100
-  角色: 系统
-  文件: 条目/📚 深度二
-- 名称: 📚 深度九百
-  启用: true
-  插入位置:
-    类型: 聊天中
-    深度: 900
-    顺序: 100
-  角色: 系统
-  文件: 条目/📚 深度九百
-- 名称: 📚 历史结束·文风开始
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/📚 历史结束·文风开始
-- 名称: 🎭 简笔叙事
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🎭 简笔叙事
-- 名称: 🎭 细节叙事
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🎭 细节叙事
-- 名称: 🎭 舒展叙事
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🎭 舒展叙事
-- 名称: 🎭 进阶基调·轻松
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🎭 进阶基调·轻松
-- 名称: ✒️ 仙侠
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/✒️ 仙侠
-- 名称: 🔥 NSFW模式·男性向(二选一)
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🔥 NSFW模式·男性向(二选一)
-- 名称: 🔥 NSFW模式·女性向(二选一)
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🔥 NSFW模式·女性向(二选一)
-- 名称: 🔥 NSFW模式·防发情
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🔥 NSFW模式·防发情
-- 名称: 🔧 NSFW可选·SFW描写
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🔧 NSFW可选·SFW描写
-- 名称: 🔧 NSFW可选·词汇
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🔧 NSFW可选·词汇
-- 名称: 🔧 精简人称代词
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🔧 精简人称代词
-- 名称: 🔧 减少无谓精确数字
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🔧 减少无谓精确数字
-- 名称: 🧩 表达约束
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🧩 表达约束
-- 名称: 📚 文风结束·运行规则
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/📚 文风结束·运行规则
-- 名称: 🎚️真实难度(三选一)
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🎚️真实难度(三选一)
-- 名称: 🎚️简单难度(三选一)
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🎚️简单难度(三选一)
-- 名称: 🎚️平然难度(三选一)
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🎚️平然难度(三选一)
-- 名称: 🧭 大纲展开
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🧭 大纲展开
-- 名称: 🧩 限制全知视角
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🧩 限制全知视角
-- 名称: 🧩 前情回顾
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🧩 前情回顾
-- 名称: 🧩 自查修正
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🧩 自查修正
-- 名称: 🧩 文笔强化
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🧩 文笔强化
-- 名称: 🧩 书籍参考
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🧩 书籍参考
-- 名称: ⚙️ 叙事人称
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/⚙️ 叙事人称
-- 名称: ⚙️ 多视角
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/⚙️ 多视角
-- 名称: ⚙️ 防转折
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/⚙️ 防转折
-- 名称: ⚙️ 事实结尾
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/⚙️ 事实结尾
-- 名称: ⚙️ 配角结尾
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/⚙️ 配角结尾
-- 名称: 📤 时间地点天气
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/📤 时间地点天气
-- 名称: 📚 文本协议
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/📚 文本协议
-- 名称: 📚 正文协议
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/📚 正文协议
-- 名称: 🧭变量主API(二选一)
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🧭变量主API(二选一)
-- 名称: 🧭变量额外API(二选一)
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🧭变量额外API(二选一)
-- 名称: 📋 回复摘要
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/📋 回复摘要
-- 名称: 🎯 行动选项
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🎯 行动选项
-- 名称: 🧠 中文思维链
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🧠 中文思维链
-- 名称: 🧠 英文思维链
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/🧠 英文思维链
-- 名称: 📚 最终输出格式
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/📚 最终输出格式
-- 名称: 防截断噪声（预设被路由或截断使用）
-  启用: false
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/防截断噪声（预设被路由或截断使用）
-- 名称: 📚 正文结束
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 系统
-  文件: 条目/📚 正文结束
-- 名称: 🔌 Gemini尾部
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 用户
-  文件: 条目/🔌 Gemini尾部
-- 名称: 🔌 Glm尾部
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 用户
-  文件: 条目/🔌 Glm尾部
-- 名称: 🔌 Claude尾部
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 用户
-  文件: 条目/🔌 Claude尾部
-- 名称: 🔌 DeepSeek尾部
-  启用: true
-  插入位置:
-    类型: 相对
-  角色: 用户
-  文件: 条目/🔌 DeepSeek尾部
-未添加的提示词: []
-扩展字段:
-  cultivation_card:
-    id: bengexiuxian
-    version: 2026.11.06
-  正则:
-  - 正则名称: 思维链引用标签转义
-    id: 27cb54ca-593d-48f2-ac5c-035c7b3e88f0
-    启用: true
-    查找表达式: /<(?!\/?(?:thinking|think|recorder_thinking)\b[^>]*>[ \t]*\r?$)([^<>\r\n]+)>(?=[\s\S]*?^[ \t]*<\/(?:thinking|think|recorder_thinking)>[ \t]*\r?$)/gmi
-    来源:
-      用户输入: false
-      AI输出: true
-    作用于:
-      仅格式显示: true
-      仅格式提示词: false
-    内容: $1
-  - 正则名称: 思维链展示
-    id: 1b6fe649-9da6-56f1-b8e3-ff3b36682531
-    启用: true
-    查找表达式: /<(?:thinking|think|recorder_thinking)\b[^>]*>([\s\S]*?)<\/(?:thinking|think|recorder_thinking)>/gi
-    来源:
-      用户输入: false
-      AI输出: true
-    作用于:
-      仅格式显示: true
-      仅格式提示词: false
-    文件: 正则/思维链美化
-    最大深度: 1
-  - 正则名称: 思维链不发送
-    id: e01339d9-b1d3-5c15-8474-28656f497f8c
-    启用: true
-    查找表达式: /<(thinking|think|recorder_thinking)\b[^>]*>[\s\S]*?<\/\1>/gi
-    来源:
-      用户输入: false
-      AI输出: true
-    作用于:
-      仅格式显示: false
-      仅格式提示词: true
-    内容: ''
-  - 正则名称: 局部检查与变量不发送
-    id: f0d276f0-bf54-5180-81ca-41e9c842f583
-    启用: true
-    查找表达式: /<!--[\s\S]*?-->|<UpdateVariable\b[^>]*>[\s\S]*?<\/UpdateVariable>/gi
-    来源:
-      用户输入: false
-      AI输出: true
-    作用于:
-      仅格式显示: false
-      仅格式提示词: true
-    内容: ''
-  - 正则名称: 行动选项不发送
-    id: 3de263bb-a944-59c3-97b8-0975fc326243
-    启用: true
-    查找表达式: /<(?:action_options|options)>[\s\S]*?<\/(?:action_options|options)>/gi
-    来源:
-      用户输入: false
-      AI输出: true
-    作用于:
-      仅格式显示: false
-      仅格式提示词: true
-    内容: ''
-  - 正则名称: 远层仅发送摘要
-    id: 5bfd47d4-84a9-5de9-a50f-3b4521f3485b
-    启用: true
-    查找表达式: /^[\s\S]*?(<summary>[\s\S]*?<\/summary>)[\s\S]*$/i
-    来源:
-      用户输入: false
-      AI输出: true
-    作用于:
-      仅格式显示: false
-      仅格式提示词: true
-    内容: $1
-    最小深度: 6
-  酒馆助手:
-    脚本库:
-    - 名称: 【本格修仙】消息分区
-      id: c9201424-5bfa-5ee9-9946-9f81e553ef0c
-      启用: true
-      类型: 脚本
-      导出时携带:
-        数据: true
-        按钮: false
-      文件: 脚本/消息分区
-      介绍: 沿用 Prime 1.11/1.18 的单组正文边界；无前端界面，仅组装本预设正文请求。
-      数据: {}
-    - 名称: 【本格修仙】头部噪声
-      id: 320c0d71-8b75-4bda-a2b4-dbf147a5cf87
-      启用: true
-      类型: 脚本
-      导出时携带:
-        数据: true
-        按钮: false
-      文件: 脚本/头部噪声
-      介绍: 本地实现 Prime 1.18 的头部输入噪声方式。通过预设条目开关使用；模式 random 为每次生成变化、fixed 为固定，段数 10–48，固定种子可自行填写。
-      数据:
-        模式: random
-        段数: 10
-        固定种子: bengexiuxian
+  top_p: 0.95
+  use_sysprompt: true
+  verbosity: auto
+  wi_format: '{0}'
+  image_inlining: false
+  video_inlining: false
+  wrap_in_quotes: false

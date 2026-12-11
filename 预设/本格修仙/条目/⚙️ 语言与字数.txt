@@ -1,0 +1,6 @@
+<VOID_body_protocols target="recorder_body">
+<language>正文使用<|正文语言|>。</language>
+<%_ { let rules; try { rules = JSON.parse(getvar('路由激活规则') || '[]'); } catch { rules = []; } _%>
+<length_control><% if (Array.isArray(rules) && rules.includes('[时间推进规则]')) { %>世界推进 2500–3500 字<% } else { %>普通剧情 <|字数要求|> 字<% } %>，仅计叙事与对白。</length_control>
+<%_ } _%>
+<combat_pacing>本轮最多处理<|战斗回合|>个战斗回合，保留未完阶段。</combat_pacing>

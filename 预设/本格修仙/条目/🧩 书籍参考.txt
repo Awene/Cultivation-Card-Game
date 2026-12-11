@@ -1,2 +1,2 @@
-{{setvar::书籍参考::
-- Literary References: [文学作品×3 → 可迁移技巧与本轮用法；不得仿写原句]}}{{trim}}
+{{#setvar 书籍参考}}
+- Literary References: [选三部西方文学作品，各取一项叙事或对白技巧，说明本轮用法；用自然现代汉语落实，不仿写原句或译本古雅腔]{{/setvar}}{{trim}}

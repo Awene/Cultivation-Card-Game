@@ -1,9 +1,20 @@
 // 本卡 MVU 加载入口；请求检查仅作用于当前脚本 iframe。
 // BEGIN MVU_REQUEST_ERRORS (源: 前端 util/mvu-request-errors.js)
+function isGeminiInputBlock(value) {
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (/^blockReason:[ \t]*PROHIBITED_CONTENT(?:\s+blockReasonMessage:[ \t]*[^\r\n]*)?$/i.test(text)) return true;
+    if (!text.startsWith('{')) return false;
+    try { value = JSON.parse(text); } catch { return false; }
+  }
+  return value?.promptFeedback?.blockReason === 'PROHIBITED_CONTENT' && !value.candidates?.length;
+}
+
 /** 仅识别错误响应，不扫描正常剧情或补丁内的关键词。 @param {unknown} value @returns {string | null} */
 function describeMvuRequestError(value) {
   let error = null;
-  if (value instanceof Error || (value && typeof value === 'object' && /Error$/.test(value.name) && typeof value.message === 'string')) error = value.message;
+  if (isGeminiInputBlock(value)) error = 'PROHIBITED_CONTENT';
+  else if (value instanceof Error || (value && typeof value === 'object' && /Error$/.test(value.name) && typeof value.message === 'string')) error = value.message;
   else if (value && typeof value === 'object' && !Array.isArray(value)) {
     if (value.error) error = value.error;
     else if (value.promptFeedback?.blockReason) error = value.promptFeedback.blockReason;
@@ -40,6 +51,19 @@ function describeMvuRequestError(value) {
 /** 只安装在本卡 MVU 自己的 iframe 中，不修改父页面或其他脚本。 @param {any} scope @param {(message: string) => void} notify */
 function installMvuRequestGuard(scope, notify) {
   const restores = [];
+  // MVU 自己读取楼层时，空正文走它原有的跳过分支，保留楼号和各 swipe 的存档。
+  const readMessages = scope.getChatMessages;
+  if (typeof readMessages === 'function') {
+    const readForMvu = (...args) => readMessages.apply(scope, args).map(row => {
+      if (row.role !== 'assistant') return row;
+      const metadata = row.extra?.destined_discussion ?? row.extra?.extra?.destined_discussion;
+      const discussion = (metadata?.version === 1 && metadata.mode === 'discussion')
+        || /^\s*<(discussion_record|destined_discussion)>[\s\S]*<\/\1>\s*$/i.test(row.message);
+      return discussion || isGeminiInputBlock(row.message) ? { ...row, message: '' } : row;
+    });
+    scope.getChatMessages = readForMvu;
+    restores.push(() => { if (scope.getChatMessages === readForMvu) scope.getChatMessages = readMessages; });
+  }
   let lastMessage = '', lastTime = 0;
   const report = message => {
     const now = Date.now();

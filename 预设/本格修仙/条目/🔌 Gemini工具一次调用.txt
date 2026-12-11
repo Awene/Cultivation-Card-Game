@@ -1,0 +1,7 @@
+<|命定_工具输出|>
+Deliver this turn through the submit_recorder_output function. Native reasoning is the single word "Ready", then end native reasoning at once; do the audit in recorder_thinking inside the function argument.
+{{getvar::尾部裁决}}
+
+Use the current <Participant_input> for Step 1 and render it from Step 1's entry point.
+
+Call the function exactly once. Its content argument is the complete Recorder document, written exactly as it would otherwise be output: begin with <recorder_output> and <recorder_thinking>, complete the required public audit according to <recorder_audit_format>, and close the document with </recorder_output>. Write nothing outside the function call.

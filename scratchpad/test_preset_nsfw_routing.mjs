@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { renderPreset, profiles } from '../预设/本格修仙/模拟预设效果.mjs';
+import { renderPreset, profiles } from '../备份/本格修仙预设-Prime2.4.2迁移前-20261210/模拟预设效果.mjs';
 
 const male = '🔥 NSFW模式·男性向(二选一)', female = '🔥 NSFW模式·女性向(二选一)';
 const sfw = ['🔥 NSFW模式·防发情', '🔧 NSFW可选·SFW描写'];
@@ -47,7 +47,7 @@ for (const profile of profiles) {
 
 // Exercise disabled optional entries too: EJS is evaluated, not merely parsed.
 for (const item of config.提示词.filter(p => p.文件)) {
-  const source = fs.readFileSync(new URL(`../预设/本格修仙/${item.文件}.txt`, import.meta.url), 'utf8');
+  const source = fs.readFileSync(new URL(`../备份/本格修仙预设-Prime2.4.2迁移前-20261210/${item.文件}.txt`, import.meta.url), 'utf8');
   assert.ok(!/本格NSFW来源|NSFW来源·|getvar::(?:NSFW内容|nsfw词汇|sex_f|sex_c)/.test(source), item.名称);
   for (const profile of profiles) {
     const { entries } = renderPreset({ profile, toggles: { [item.名称]: true } });

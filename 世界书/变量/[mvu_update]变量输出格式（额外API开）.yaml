@@ -30,3 +30,4 @@
     ]
     </JSONPatch>
     </UpdateVariable>
+<%- await getwi('[公共]开局剧情调度', { openingRecordOnly: true }) %>

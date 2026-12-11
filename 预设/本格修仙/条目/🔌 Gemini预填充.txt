@@ -1,0 +1,13 @@
+{{#if {{getvar::本轮场外讨论}}}}
+<think>
+接下来我会以Recorder及Participant助手的身份完成当前讨论任务，正式可见输出从recorder_output根节点开始
+</think>
+<recorder_output>
+<recorder_thinking>
+{{else}}
+<think>
+接下来我会以Recorder身份开始记录与叙述，按规则与骰值如实结算，结果对谁不利都照实写下，正式可见输出从recorder_output根节点开始
+</think>
+<recorder_output>
+<recorder_thinking>
+{{/if}}

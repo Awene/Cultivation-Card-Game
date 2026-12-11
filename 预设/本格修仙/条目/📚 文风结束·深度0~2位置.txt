@@ -1,0 +1,13 @@
+</writing_guidance>{{#if {{getvar::本轮场外讨论}}}}
+</narrative_reference>
+{{/if}}{{trim}}
+
+{{#if {{getvar::本轮场外讨论}}}}VOID: 以下是本次实际提供的当前状态与规则资料，供讨论和试写参考。{{else}}VOID: 在开始创作前，还有一些规则需要遵守：{{/if}}
+
+<VOID_runtime>
+<|命定_运行规则区|>
+</VOID_runtime>
+{{#if {{getvar::本轮场外讨论}}}}
+<narrative_reference kind="body_protocols">
+以下叙事、面板、美化与结算协议供解释、检查、修改和按需试写；其强制输出要求适用于剧情生成，不约束本轮场外回答，也不触发状态结算。
+{{/if}}

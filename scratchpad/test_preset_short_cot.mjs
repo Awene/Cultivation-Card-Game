@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { renderPreset, assemblePreview } from '../预设/本格修仙/模拟预设效果.mjs';
+import { renderPreset, assemblePreview } from '../备份/本格修仙预设-Prime2.4.2迁移前-20261210/模拟预设效果.mjs';
 
 // Protocol regression, not a claim about live model behavior. The preview uses
 // macro expansion followed by EJS and the bundled message partition function.
-const root = new URL('../预设/本格修仙/', import.meta.url);
+const root = new URL('../备份/本格修仙预设-Prime2.4.2迁移前-20261210/', import.meta.url);
 const profiles = ['Gemini', 'Claude', 'Glm', 'DeepSeek'];
 const config = renderPreset().config;
 const prompts = config.提示词;

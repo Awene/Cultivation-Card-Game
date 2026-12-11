@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { renderPreset, assemblePreview } from '../预设/本格修仙/模拟预设效果.mjs';
-import { compactFinalizedMessages, installMessageProcessing } from '../预设/本格修仙/脚本/消息分区.js';
+import { renderPreset, assemblePreview } from '../备份/本格修仙预设-Prime2.4.2迁移前-20261210/模拟预设效果.mjs';
+import { compactFinalizedMessages, installMessageProcessing } from '../备份/本格修仙预设-Prime2.4.2迁移前-20261210/脚本/消息分区.js';
 
 const template = {};
 runInNewContext(fs.readFileSync(new URL('../../../../SillyTavern-1.16.0/data/default-user/extensions/ST-Prompt-Template/src/3rdparty/ejs.js', import.meta.url), 'utf8'), template);
@@ -34,10 +34,17 @@ assert.deepEqual(compactFinalizedMessages(request.messages), request.messages, '
 assert.equal(compactFinalizedMessages([{ role: 'user', content: '辅助请求\n\n\n保留' }]), null);
 installed.dispose();
 
-// The supplied processed example is evidence, never overwrite it.
-const sample = fs.readFileSync(new URL('../Doc/生成结果示例.txt', import.meta.url), 'utf8');
-const cleaned = compactFinalizedMessages([{ role: 'user', content: sample }])[0].content;
-const outsideHistory = cleaned.replace(/<historical_record>[\s\S]*?<\/historical_record>/, '');
-assert.ok(!/\n(?:[ \t]*\n){2,}/.test(outsideHistory));
-assert.equal(cleaned.replace(/\s/g, ''), sample.replace(/\s/g, ''), 'no non-whitespace content changes');
+// 生成结果示例有时存的是模型回复；只有完整的预设请求才应被整理。
+const sample = fs.readFileSync(new URL('../Doc/04-辅助工具与样例/生成结果示例.txt', import.meta.url), 'utf8');
+for (const content of [body.content, sample]) {
+  const result = compactFinalizedMessages([{ role: 'user', content }]);
+  if (content === sample && !sample.includes('<output_contract>')) {
+    assert.equal(result, null, 'leave a standalone model response intact');
+    continue;
+  }
+  const cleaned = result[0].content;
+  const outsideHistory = cleaned.replace(/<historical_record>[\s\S]*?<\/historical_record>/, '');
+  assert.ok(!/\n(?:[ \t]*\n){2,}/.test(outsideHistory));
+  assert.equal(cleaned.replace(/\s/g, ''), content.replace(/\s/g, ''), 'no non-whitespace content changes');
+}
 console.log('PASS: preview-before-EJS cleanup, late extension loading, original history, auxiliary isolation, and current user sample.');

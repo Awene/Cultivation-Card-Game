@@ -1,0 +1,280 @@
+diff --git a/src/flavor.js b/src/flavor.js
+index 036aadc..42018c2 100644
+--- a/src/flavor.js
++++ b/src/flavor.js
+@@ -8,15 +8,15 @@ export const FLAVORS = {
+     scriptName: '命定预设助手',
+     buttonName: '命定预设助手',
+     legacyButtonNames: ['命定预设设置', '命定设置'],
+-    panelTitleHtml: '命定·黄昏 Prime <span>预设助手</span>',
+-    presetLabel: '命定预设',
++    panelTitleHtml: '本格修仙 · Prime <span>预设助手</span>',
++    presetLabel: '本格修仙预设',
+     exportLabel: '命定',
+     singletonKey: '__destinedJourneyAssistant',
+     elementIdPrefix: 'destined-settings',
+     // Chat-scoped flag of the discussion mode. The assistant owns this value;
+     // the preset and the message processor only read message metadata.
+     discussionChatKey: 'destined_discussion_mode',
+-    summaryWorldbookPrefix: '命定之诗总结世界书',
++    summaryWorldbookPrefix: '本格修仙总结世界书',
+     summaryVariablePrefix: 'summary_assistant',
+     legacySummaryScriptIds: ['3eb6e3eb-7a14-47dc-900c-759cd2f0bf64'],
+     legacySummaryScriptNames: ['【命定之诗】总结', '命定之诗总结助手'],
+@@ -30,7 +30,7 @@ export const FLAVORS = {
+     // Prompt ids the active preset must all carry before this flavor treats it
+     // as its own. Prime keeps an empty list: it edits whatever preset is loaded
+     // exactly as before.
+-    ownPresetPromptIds: [],
++    ownPresetPromptIds: ['bengexiuxian-advance-tone'],
+     // Managed short macros and settings controls this preset carries. Macros
+     // outside this list are never injected into the preset.
+     managed: {
+diff --git a/src/preset/definitions.js b/src/preset/definitions.js
+index e9ad54b..e6f8763 100644
+--- a/src/preset/definitions.js
++++ b/src/preset/definitions.js
+@@ -367,9 +367,11 @@ export const USER_CREATABLE_GROUPS = Object.freeze({
+ });
+ 
+ export const VARIABLE_WORLD_ENTRIES = Object.freeze({
+-  main: 'output_format_(随AI输出开，主API)',
+-  extra: '[mvu_update]output_format_(使用额外模型更新变量开)',
+-  input: '[mvu_update]用户最新输入(使用额外模型更新变量开)',
++  main: '[mvu_update]变量输出格式（随主AI输出开）',
++  extra: '[mvu_update]变量输出格式（额外API开）',
++  mainList: '变量输出列表（随主AI输出开）',
++  extraPlot: '[mvu_plot]变量输出列表（额外API开）',
++  extraList: '[mvu_update]变量输出列表（额外API开）',
+ });
+ 
+ export const WORLD_TIMEOUT = 3500;
+diff --git a/src/preset/worldbook.js b/src/preset/worldbook.js
+index c94bd40..b799508 100644
+--- a/src/preset/worldbook.js
++++ b/src/preset/worldbook.js
+@@ -33,8 +33,8 @@ export function createWorldbook(ctx) {
+       add(bound?.primary);
+       for (const name of bound?.additional ?? []) add(name);
+     } catch { errors.push('角色世界书绑定未读取到'); }
+-    try { for (const name of getGlobalWorldbookNames()) add(name); } catch { errors.push('全局世界书绑定未读取到'); }
+-    try { add(getChatWorldbookName('current')); } catch { errors.push('聊天世界书绑定未读取到'); }
++
++
+     const context = ctx.getContext();
+     const sorted = [...names].sort();
+     const key = JSON.stringify([getLoadedPresetName(), context?.characterId, context?.groupId, context?.chatId, sorted]);
+@@ -56,7 +56,7 @@ export function createWorldbook(ctx) {
+ 
+   function inspectVariableBook(name, entries) {
+     if (!Array.isArray(entries)) throw new Error('世界书返回格式不正确');
+-    const roles = { main: [], extra: [], input: [] };
++    const roles = Object.fromEntries(Object.keys(ctx.VARIABLE_WORLD_ENTRIES).map(role => [role, []]));
+     for (const entry of entries) {
+       const role = variableEntryRole(entry);
+       if (role) roles[role].push({ uid: entry.uid, name: entry.name, enabled: entry.enabled === true });
+@@ -71,14 +71,12 @@ export function createWorldbook(ctx) {
+     else {
+       const main = roles.main[0].enabled;
+       const extra = roles.extra[0].enabled;
+-      const input = roles.input[0].enabled;
+-      if (main && !extra) {
+-        mode = 'main';
+-        if (input) issue = '主 API 输出已开，但额外模型的用户输入仍开着；重新选择主 API 可修正';
+-      } else if (extra && !main) {
+-        mode = 'extra';
+-        if (!input) issue = '额外模型输出已开，但用户最新输入未开；重新选择额外 API 可补开';
+-      } else issue = main ? '两种输出格式同时开启，请选择一种模式修正' : '两种输出格式均未开启，请选择一种模式';
++      if (main !== extra) {
++        mode = main ? 'main' : 'extra';
++        if (Object.entries(roles).some(([role, entries]) => entries[0].enabled !== (role.startsWith('main') === main))) {
++          issue = '变量列表与输出格式不一致，请重新应用模式。';
++        }
++      } else issue = '请启用一种变量更新模式';
+     }
+     return { name, roles, missing, duplicate, mode, issue };
+   }
+@@ -241,8 +239,8 @@ export function createWorldbook(ctx) {
+       const verified = [];
+       for (const book of result.books) {
+         if (!worldContextIsCurrent(context, epoch)) break;
+-        if (book.duplicate.length) { issues.push(`${book.name}：${book.issue}`); verified.push(book); continue; }
+-        const desired = role => role === 'main' ? mode === 'main' : mode === 'extra';
++        if (book.duplicate.length || book.missing.length) { issues.push(`${book.name}：${book.issue}`); verified.push(book); continue; }
++        const desired = role => role.startsWith('main') ? mode === 'main' : mode === 'extra';
+         const needsWrite = Object.entries(book.roles).some(([role, entries]) => entries.some(entry => entry.enabled !== desired(role)));
+         if (!needsWrite) { verified.push(book); continue; }
+         let cancelled = false;
+diff --git a/src/summary/messages.js b/src/summary/messages.js
+index 2120fd3..686bd13 100644
+--- a/src/summary/messages.js
++++ b/src/summary/messages.js
+@@ -47,10 +47,20 @@ const getDiscussionMessageIds = errorCatched(async () =>
+ const discussionTags = new Set(['discussion_record', 'destined_discussion']);
+ const reasoningTags = new Set(['recorder_thinking', 'thinking', 'think', 'archive_plan']);
+ const executableTags = new Set(['script', 'style']);
+-const recorderShells = new Set(['recorder_output', 'recorder_body', 'recorder_after_format', 'recorder_done']);
++const recorderShells = new Set(['now_plot', 'recorder_output', 'recorder_body', 'recorder_after_format', 'recorder_done']);
+ const tagSet = names => new Set((names ?? []).map(name => name.trim().toLowerCase()));
+ 
+ export function isSummaryDiscussion(message) {
++  if (message?.role === 'assistant') {
++    const text = String(message.message ?? '').trim();
++    if (/^blockReason:[ \t]*PROHIBITED_CONTENT(?:\s+blockReasonMessage:[^\r\n]*)?$/i.test(text)) return true;
++    if (text.startsWith('{')) {
++      try {
++        const error = JSON.parse(text);
++        if (error?.promptFeedback?.blockReason === 'PROHIBITED_CONTENT' && !error.candidates?.length) return true;
++      } catch { /* Normal story text. */ }
++    }
++  }
+   if (isDiscussionMessage(message)) return true;
+   if (message?.role === 'user') return false;
+   const text = removeHtmlComments(message?.message ?? '');
+diff --git a/src/summary/cultivationLegacy.js b/src/summary/cultivationLegacy.js
+new file mode 100644
+--- /dev/null
++++ b/src/summary/cultivationLegacy.js
+@@ -0,0 +1,33 @@
++// Read the last settings written by the Ver.1.3 character script. Existing
++// Prime settings take precedence in service.js; keep unrelated script data intact.
++import { DEFAULT_SETTINGS } from './config.js';
++import { summarySnapshot } from './settingsSchema.js';
++import { FLAVOR } from '../flavor.js';
++
++export const cultivationSettingsKey = 'cultivation_summary_assistant_settings';
++export function readCultivationSettings(globalVars) {
++  const legacy = globalVars?.[cultivationSettingsKey];
++  if (FLAVOR.summaryWorldbookPrefix !== '本格修仙总结世界书' || !legacy || typeof legacy !== 'object' || Array.isArray(legacy)) return null;
++  let settings = summarySnapshot(DEFAULT_SETTINGS);
++  // Validate related counts together; unsupported old values only reset that group.
++  const groups = [
++    ['triggerFloorCount', 'keepFloorCount'], ['temperature'], ['maxTokens'],
++    ['includeTags'], ['excludeTags'], ['includeOldSummary'], ['excludeHtmlComments'],
++    ['autoTriggerConfirm'], ['autoHideSummarizedFloors'], ['userPrefix'], ['assistantPrefix'],
++    ['customApiUrl', 'customApiSource', 'customApiModel', 'apiMode'],
++  ];
++  for (const group of groups) {
++    const fields = Object.fromEntries(group.filter(k => Object.hasOwn(legacy, k)).map(k => [k, legacy[k]]));
++    if (!Object.keys(fields).length) continue;
++    try { settings = summarySnapshot({ ...settings, ...fields }); }
++    catch { /* retain the supported default for this group */ }
++  }
++  return settings;
++}
++
++// Only auto-named books in the old chat binding were managed across chat switches.
++export function isCultivationLegacyBinding(name, globalVars, knownBooks) {
++  return FLAVOR.summaryWorldbookPrefix === '本格修仙总结世界书'
++    && typeof name === 'string' && /^本格修仙总结世界书_[a-z0-9]+$/.test(name)
++    && !!globalVars?.[cultivationSettingsKey] && !knownBooks.includes(name);
++}
+diff --git a/src/summary/service.js b/src/summary/service.js
+--- a/src/summary/service.js
++++ b/src/summary/service.js
+@@ -11,6 +11,7 @@
+ import { restoreTaskState, detachTaskState } from './taskState.js';
+ import { createTaskView, refreshTaskWidget } from './ui/taskView.js';
+ import { FLAVOR } from '../flavor.js';
++import { readCultivationSettings } from './cultivationLegacy.js';
+ import { MIGRATION_VAR_KEY, SECRETS_VAR_KEY } from '../platform/storage-keys.js';
+ import { presetBelongsToFlavor } from '../preset/definitions.js';
+ 
+@@ -24,7 +25,7 @@
+ function ownsLoadedPreset() {
+   const readPreset = helperApi('getPreset');
+   if (typeof readPreset !== 'function') return true;
+-  const markers = FLAVOR.id === 'prime' ? ['900cb71c-f6a6-441f-a78c-056ddfc8db10'] : FLAVOR.ownPresetPromptIds;
++  const markers = FLAVOR.ownPresetPromptIds.length ? FLAVOR.ownPresetPromptIds : ['900cb71c-f6a6-441f-a78c-056ddfc8db10'];
+   return presetBelongsToFlavor(readPreset('in_use'), markers);
+ }
+ function clearQueuedAutoTrigger() {
+@@ -81,7 +82,7 @@
+   if(!raw[MIGRATION_VAR_KEY] || Object.hasOwn(secrets, 'customApiKey') || Object.hasOwn(raw[CONFIG.SETTINGS_VAR_KEY] ?? {}, 'customApiKey') || raw[CONFIG.SETTINGS_VAR_KEY]?.promptVersion !== DEFAULT_SETTINGS.promptVersion || raw[CONFIG.SETTINGS_VAR_KEY]?.promptRevision !== DEFAULT_SETTINGS.promptRevision || raw[CONFIG.SETTINGS_VAR_KEY]?.behaviorVersion !== DEFAULT_SETTINGS.behaviorVersion) {
+     let oldSettings=old?.data?.[CONFIG.SETTINGS_VAR_KEY];
+     if(old) oldSettings=getVariables({type:'script',script_id:old.id})?.[CONFIG.SETTINGS_VAR_KEY]??oldSettings;
+-    const selected=raw[CONFIG.SETTINGS_VAR_KEY]??(old?{...oldSettings,enabled:old.enabled === true}:DEFAULT_SETTINGS);
++    const selected=raw[CONFIG.SETTINGS_VAR_KEY]??readCultivationSettings(readGlobalStore())??(old?{...oldSettings,enabled:old.enabled === true}:DEFAULT_SETTINGS);
+     const settings=summarySnapshot(migrateOldSettings(structuredClone(selected)));
+     if (secrets.customApiKey !== undefined || selected.customApiKey) {
+       patchGlobalStore({ [SECRETS_VAR_KEY]: mergeSummarySecrets(secrets, {}, selected) });
+diff --git a/src/summary/worldbook.js b/src/summary/worldbook.js
+--- a/src/summary/worldbook.js
++++ b/src/summary/worldbook.js
+@@ -4,6 +4,7 @@
+ import { readArchive, writeArchive, fingerprint, currentSources, sourceOf, recordValid, sourceFloors, sourcesMatch, excludeRange, normalizeExcludedRanges, subtractExcludedRange, sameMegaParents, parseRange, consecutiveSummaries } from './provenance.js';
+ import { helperApi } from '../platform/ambient.js';
+ import { CONFIG } from './config.js';
++import { isCultivationLegacyBinding } from './cultivationLegacy.js';
+ import { feedback } from './feedback.js';
+ import { allFloorMessages, readVisibilityOverrides, readVisibilityAutomation, discussionFloorsWithinCoverage, autoHiddenOwnership, loadAutoHiddenFloorIds } from './visibility.js';
+ import { parseSummaryEntryName, parseMegaSummaryEntryName, isMegaSummaryEntry, normalizeWorldbookEntries } from './utils.js';
+@@ -663,6 +664,16 @@
+     await applySummarizedFloorsVisibility({ autoHide: false });
+     clearChatWorldbookBinding();
+     writeVariableKeys({ [BINDING_PAUSED_VAR_KEY]: true }, { type: 'chat' });
++  }
++  if (name && names.includes(name) && isCultivationLegacyBinding(name, readGlobalStore(), existing)) {
++    // Ver.1.3 already added this chat's book to the global list. Adopt it so
++    // leaving this chat can release it, just as the old script did.
++    const globals = helperApi('getGlobalWorldbookNames')?.() ?? [];
++    if (globals.includes(name)) {
++      const owned = readGlobalStore()[OWNED_BOOKS_VAR_KEY] ?? [];
++      if (!owned.includes(name)) patchGlobalStore({ [OWNED_BOOKS_VAR_KEY]: [...owned, name] });
++    }
++    registerSummaryBook(name);
+   }
+   await syncOwnedBinding(name && names.includes(name) ? name : null);
+   return names;
+diff --git a/tests/summary.test.js b/tests/summary.test.js
+--- a/tests/summary.test.js
++++ b/tests/summary.test.js
+@@ -1615,7 +1615,7 @@
+   let shared={general_summary_owned_books:['Reverie']}, preset='v1.9', mine=true;
+   const handlers=new Map();
+   globalThis.getLoadedPresetName=()=>preset;
+-  globalThis.getPreset=()=>({prompts:mine?[{id:'900cb71c-f6a6-441f-a78c-056ddfc8db10'}]:[]});
++  globalThis.getPreset=()=>({prompts:mine?[{id:'bengexiuxian-advance-tone'},{id:'900cb71c-f6a6-441f-a78c-056ddfc8db10'}]:[{id:'900cb71c-f6a6-441f-a78c-056ddfc8db10'}]});
+   globalThis.tavern_events=Object.fromEntries(['CHAT_CHANGED','PRESET_CHANGED','WORLDINFO_UPDATED','MESSAGE_RECEIVED'].map(k=>[k,k]));
+   globalThis.eventOn=(name,fn)=>{handlers.set(name,fn);return ()=>handlers.delete(name);};
+   globalThis.getVariables=o=>structuredClone(o.type==='global'?shared:o.type==='chat'?chat:script);
+@@ -2335,3 +2335,39 @@
+   globalThis.updateWorldbookWith = origUpdate;
+   assert.equal(books.book.find(entry => entry.name === '总结0-5楼').enabled, false);
+ });
++
++test('本格 Ver.1.3 settings retain accepted floor counts without resetting an edited Prime preset', async () => {
++  const { migrate } = await import('../src/summary/service.js');
++  const legacy = {
++    triggerFloorCount: 60, keepFloorCount: 9, maxTokens: 12400, includeTags: ['tp','gametxt'],
++    userPrefix: '玩家', customApiUrl: 'https://example.invalid/v1',
++    customApiModel: 'old-summary-model', apiMode: 'custom', customApiKey: 'never-copy-this',
++    excludeTags: [null], worldbookName: 'another-chat',
++  };
++  const shared = { cultivation_summary_assistant_settings: structuredClone(legacy) };
++  globalThis.getVariables = o => structuredClone(o.type === 'global' ? shared : o.type === 'chat' ? chat : script);
++  await migrate();
++  const saved = script.summary_assistant_settings;
++  assert.equal(saved.triggerFloorCount, 60); assert.equal(saved.keepFloorCount, 9);
++  assert.equal(saved.maxTokens, 12400); assert.equal(saved.apiMode, 'custom');
++  assert.equal(saved.userPrefix, '玩家'); assert.equal(saved.customApiModel, 'old-summary-model');
++  assert.deepEqual(saved.excludeTags, DEFAULT_SETTINGS.excludeTags);
++  assert.equal(saved.enabled, false); assert(!JSON.stringify(script).includes('never-copy-this'));
++  assert(!Object.hasOwn(saved, 'worldbookName')); assert.deepEqual(shared.cultivation_summary_assistant_settings, legacy);
++  saved.triggerFloorCount = 47; await migrate(); assert.equal(script.summary_assistant_settings.triggerFloorCount, 47);
++});
++test('本格 Ver.1.3 generated chat book is released when switching chat and user-bound books are preserved', async () => {
++  const name = '本格修仙总结世界书_mabcd1234';
++  let shared = { cultivation_summary_assistant_settings: { triggerFloorCount: 60 } };
++  globalThis.getVariables = o => structuredClone(o.type === 'global' ? shared : o.type === 'chat' ? chat : script);
++  globalThis.replaceVariables = (v,o) => { if(o.type === 'global') shared=structuredClone(v); else if(o.type === 'chat') chat=structuredClone(v); else script=structuredClone(v); };
++  globals=['常用世界书',name]; books[name]=[{name:'总结1-30楼',content:'旧回忆'},{name:'大总结1-60楼',content:'旧大总结'}];
++  const records=structuredClone(books[name]);
++  chat={summary_assistant_worldbook:name,summary_assistant_mega_summary_map:{'大总结1-60楼':['总结1-30楼','总结31-60楼']}};
++  const previous=structuredClone(chat);
++  await reconcileChatBinding();
++  assert.equal(getActiveWorldbookName(),name); assert.deepEqual(shared.summary_assistant_owned_books,[name]);
++  assert.deepEqual(chat,previous); assert.deepEqual(books[name],records);
++  chat={}; ctx.chatId='B'; await reconcileChatBinding(); assert.deepEqual(globals,['常用世界书']);
++  chat=previous; ctx.chatId='A'; await reconcileChatBinding(); assert.deepEqual(globals,['常用世界书',name]); assert.deepEqual(books[name],records);
++});
