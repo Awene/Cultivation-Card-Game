@@ -53,7 +53,8 @@ if (!worldAdvance && !discussion && !recordingDiscussion) {
   }
   // 待回应先收束；每轮只选一个小事件集合，与长线独立。
   const pending = decision.daily.filter(d => event.进度?.[d.name]?.名称);
-  const daily = pending.length ? pending : decision.daily.filter(d => world === '凡界' && (!region || region.includes(d.region)));
+  const matchDailyRegion = (loc, target) => !target || (Array.isArray(target) ? target.some(t => !t || loc.includes(t)) : loc.includes(target));
+  const daily = pending.length ? pending : decision.daily.filter(d => (d.world || '凡界') === world && (!region || matchDailyRegion(region, d.region)));
   for (const d of daily) {
     const text = await getwi(d.entry, { reportDaily: value => { signal = value; } });
     if (!signal) continue;
