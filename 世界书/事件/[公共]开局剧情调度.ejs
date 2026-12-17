@@ -1,6 +1,6 @@
 <%_ {
 const output = [];
-let signal = '';
+let signal = '', hint = '';
 const recordOnly = typeof openingRecordOnly !== 'undefined' && openingRecordOnly;
 const rawRoute = typeof getvar === 'function' ? getvar('路由激活规则') : [];
 let route = rawRoute;
@@ -37,11 +37,9 @@ if (!worldAdvance && !discussion && !recordingDiscussion) {
       const phases = Array.from(text.matchAll(/"path": "\/事件\/阶段", "value": "([^"]+)"/g), m => m[1]);
       output.push(recordOnly ? '残简之秘：当前阶段' + (event.阶段 || '未开启') + '。依实际正文推进，可转入：' + (phases.join('／') || '全线归档') + '。' : text);
     } else {
-      const candidates = decision.candidates.filter(c => !event.标题 || event.标题 === c.title);
-      const opening = candidates.find(c => c.entry.startsWith('[事件]开局-'));
-      const selected = opening ? [opening] : candidates;
-      if (selected.length > 1) output.push('以下为本地可遇剧情。本轮最多开启一幕；按玩家行动、实际地点与在场人物选择，条件未齐可继续自由行动。');
-      for (const chapter of selected) {
+      // 整幕只读一个条目。手动等待期间，其他活动线不得代替所选线。
+      const chapter = decision.candidates[0];
+      if (chapter && (!event.标题 || event.标题 === chapter.title)) {
         if (start.story === 'story-zayou' && chapter.title === '问道之始别院试环' && !data.历练?.[chapter.title] && !event.进度?.问道之始?.测灵已揭示) {
           output.push('【问道之始】承接测灵盘显现的资质，结果揭示后停在玩家选择处。若此前已揭示，沿用该结果。');
         } else {
@@ -49,6 +47,18 @@ if (!worldAdvance && !discussion && !recordingDiscussion) {
           if (text.trim()) output.push(recordOnly ? recordNotes(text, chapter.title) : text);
         }
       }
+    }
+    const free = !output.length && !event.标题 && (event.聚焦模式 || '自动') === '自动';
+    const discovery = decision.discovery;
+    if (discovery && event.标题 !== '梦茧' && event.标题 !== '残简之秘') {
+      hint = discovery.title;
+      const note = '【机缘引子：' + hint + '】';
+      const instruction = '只有正文确实让玩家获知此事时，才用 add /事件/已发现剧情/- 写入“' + hint + '”。不建历练、不弹面板、不切换聚焦、不发奖。';
+      output.push(recordOnly ? note + instruction : note + discovery.hook +
+        '依当前地点自然带出一句见闻，场景不合可略过。仅作线索，不展开该线。' + instruction);
+    }
+    if (free && event.已发现剧情?.length) {
+      output.push('自由探索中，玩家明确追索已发现的机缘时，可将对应的已发现剧情名写入 /事件/标题，开启仍为 false。仅询问不代选，下一轮核准后再开幕。');
     }
   }
   // 待回应先收束；每轮只选一个小事件集合，与长线独立。
@@ -64,6 +74,8 @@ if (!worldAdvance && !discussion && !recordingDiscussion) {
     break;
   }
 }
-if (typeof setLocalVar === 'function') setLocalVar('本轮触发日常', signal);
-else if (typeof setvar === 'function') setvar('本轮触发日常', signal, { scope: 'local' });
+for (const [key, value] of [['本轮剧情引子', hint], ['本轮触发日常', signal]]) {
+  if (typeof setLocalVar === 'function') setLocalVar(key, value);
+  else if (typeof setvar === 'function') setvar(key, value, { scope: 'local' });
+}
 _%><%- output.filter(Boolean).join('\n') %><%_ } _%>

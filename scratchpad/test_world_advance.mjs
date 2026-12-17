@@ -8,7 +8,10 @@ const { z } = require('zod');
 const YAML = require('yaml');
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const engine = {};
-vm.runInNewContext(read('../../../../SillyTavern-1.16.0/data/default-user/extensions/ST-Prompt-Template/src/3rdparty/ejs.js'), engine);
+try { vm.runInNewContext(read(process.env.ST_EJS_PATH || '../../../../SillyTavern-1.16.0/data/default-user/extensions/ST-Prompt-Template/src/3rdparty/ejs.js'), engine); } catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+  engine.ejs = require('ejs');
+}
 const render = (source, context) => engine.ejs.render(source, {
   getLocalVar: () => undefined, getMessageVar: () => undefined, ...context,
 }, { async: true });
@@ -105,17 +108,17 @@ for (const [advance, discussion, recorder, source] of [
   [false, false, true, { is_user: false, mes: '<discussion_record>旧讨论</discussion_record>' }],
 ]) {
   const previous = structuredClone(pending);
-  let signal = '上轮信号';
+  const signals = {};
   const output = await render(plotTemplate, {
     getMessageVar: () => ({ 事件: pending }),
     getvar: key => key === '本轮场外讨论' ? (discussion ? '1' : '0') : JSON.stringify(advance ? ['[时间推进规则]'] : []),
     SillyTavern: { chat: source ? [source] : [] },
     openingRecordOnly: recorder,
     getwi: () => assert.fail('此轮不应读取个人剧情或日常集合'),
-    setLocalVar: (key, value) => { assert.equal(key, '本轮触发日常'); signal = value; },
+    setLocalVar: (key, value) => { signals[key] = value; },
   });
   assert.equal(output.trim(), '');
-  assert.equal(signal, '');
+  assert.deepEqual(signals, { 本轮剧情引子: '', 本轮触发日常: '' });
   assert.deepEqual(pending, previous);
 }
 
@@ -141,7 +144,8 @@ const host = { chat, chatMetadata: { variables: {} }, stopGeneration: () => stop
 const settings = { enabled: true, extraApiMode: 'skip' };
 const routeCtx = { ...logic, console, setTimeout: () => 0, clearTimeout() {}, window: { TavernHelper: { getVariables: () => ({ stat_data: data }) } }, document: { querySelector: () => input }, SillyTavern: { getContext: () => host } };
 vm.createContext(routeCtx);
-let router = read('../../../../SillyTavern-1.16.0/data/default-user/extensions/cultivation-rule-router/index.js').replace(/^import .*?from '\.\/world-advance.js';\r?\n/m, '');
+const routerPath = process.env.CULTIVATION_ROUTER_PATH || '../../../../SillyTavern-1.16.0/data/default-user/extensions/cultivation-rule-router/index.js';
+let router = read(routerPath).replace(/^import .*?from '\.\/world-advance.js';\r?\n/m, '');
 router = router.slice(0, router.lastIndexOf('\nif (globalThis.SillyTavern?.getContext)'));
 vm.runInContext(router + '\nthis.test = { apply: applyRouting, before: onBeforeGeneration, loaded: onEntriesLoaded, received: onMessageReceived, getRecord: () => pendingRoute, getHide: () => [...hideSet] };', routeCtx);
 routeCtx.host = host; routeCtx.testSettings = settings;

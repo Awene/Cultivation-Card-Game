@@ -1088,9 +1088,10 @@ const EventSchema = z
       聚焦任务: z.string().nullable().prefault(null),
     已完成任务: StringArraySchema,
     已完成事件: StringArraySchema,
+    已发现剧情: StringArraySchema,
     进度: z.record(z.string(), z.unknown()).optional(),
   })
-  .prefault({ 开启: false, 标题: "", 阶段: "", 已完成事件: [] });
+  .prefault({ 开启: false, 标题: "", 阶段: "", 已完成事件: [], 已发现剧情: [] });
 
 // ===== 传闻 Schema =====
 // 旧数组/旧类别兼容；新条目只保留类别、内容、难度。重名加序号，避免覆盖。
@@ -1449,7 +1450,7 @@ const TOP_LEVEL_CONTAINER_DEFAULTS = {
   地点: { 世界: "凡界", 地域: "中原", 具体地点: "荒野" },
   时间: { 年: 1, 月: 1, 日: 1, 时辰: "午时" },
   状态效果: {},
-  事件: { 开启: false, 标题: "", 阶段: "", 已完成事件: [] },
+  事件: { 开启: false, 标题: "", 阶段: "", 已完成事件: [], 已发现剧情: [] },
   功法: {},
   物品: {},
   装备: {},
@@ -1830,6 +1831,7 @@ function jsonPatchPreprocessor(_variables, commands) {
 
 // ===== 一次性事件自动记账（确定性兜底，不依赖 AI 记忆）=====
 const TRIGGERED_EVENT_VAR = "本轮触发日常";
+const PLOT_HINT_VAR = "本轮剧情引子";
 
 function normalizeEventName(name) {
   return String(name ?? "").trim().replace(/[·・.\s/\\~]/g, "");
@@ -1890,6 +1892,7 @@ function clearTriggeredDailyEvent() {
   dailyChatEpoch++;
   const vars = getChatMetaVars();
   if (vars && Object.hasOwn(vars, TRIGGERED_EVENT_VAR)) delete vars[TRIGGERED_EVENT_VAR];
+  if (vars && Object.hasOwn(vars, PLOT_HINT_VAR)) delete vars[PLOT_HINT_VAR];
 }
 
 function consumeTriggeredDailyEvent() {
@@ -2708,6 +2711,121 @@ const PLOT_COMPLETED_ALIASES = {
     "遗镜归宗·溯光寻亲"
   ]
 };
+// 由前端 scratchpad/build_plot_index.mjs 按注册表同步。
+const DISCOVERABLE_PLOTS = new Set([
+  "五毒教梦茧",
+  "五毒圣女幽月情缘",
+  "桃源一梦换浮生",
+  "朝祖荣光藏噬魂",
+  "沉郢九歌抢残简",
+  "猩红血莲断残劫",
+  "幽冥永恒探九幽",
+  "龙潜凤栖定妖盟",
+  "百草幽潭破畸变",
+  "女娲止水镇鸿蒙",
+  "天衍榜下藏暗局",
+  "龙筋镇魔问贪心",
+  "太初梦海照真我",
+  "古炉丹香争绝丹",
+  "蓬莱三岛问仙路",
+  "日浴金渊护扶桑",
+  "碧落镇水定古堰",
+  "孢光丹隐寻古方",
+  "北辰问学济民生",
+  "镇魔错名寻真凶",
+  "试玉照心知所止",
+  "七曜古历辨真星",
+  "问道林下辩古阵",
+  "窥天残台断星蚀",
+  "大禹故渎定皇脉",
+  "沉雾百花解痴心",
+  "烬阳辨丹问真价",
+  "极光辨影寻同归",
+  "归墟刀痕止步录",
+  "星陨旧契照库门",
+  "聆风锦绣辩商契",
+  "千骨血池断密祭",
+  "玄龟海宫溯鲲渊",
+  "蜃楼盐泽寻古商",
+  "天玄问剑照初心",
+  "葬剑残歌问旧锋",
+  "承天剑台照锋芒",
+  "沙陵铜令换班客",
+  "玉女寒麓解心霜",
+  "圣火沉日溯古殿",
+  "青鸟玉山问神柱",
+  "菩提舍利镇蜃楼",
+  "璇玑百炉问天工",
+  "无字神殿问古纹",
+  "留梦画舫交易记",
+  "无主机藏试愿录",
+  "青岚回春辨疫脉",
+  "倒悬星宫校残图",
+  "失名祖殿问旧谱",
+  "长风牧道护旧渠",
+  "白垣七柱辩真誓",
+  "柱根回廊探誓源",
+  "百梦诊宫解同梦",
+  "自名铸城定器魂",
+  "银盾海门镇风涛",
+  "九艺百阶辨真声",
+  "融雪空庭定水契",
+  "无主誓庭立新衡",
+  "澄珠清流护珊庭",
+  "珠匣潮藏辨旧契",
+  "黑玻璃旧炉心镇火",
+  "无源生海庭溯源",
+  "照渊幽灯辩古史",
+  "青绡寒灯护暖渠",
+  "层纹始生护古床",
+  "垂天双阙定海约",
+  "百卉古圃护新种",
+  "雾汀失渡寻旧灯",
+  "留春旧苑解花执",
+  "千候回廊定霜候",
+  "衡岳璧泉定地脉",
+  "绛霞地火护新窑",
+  "织雨藏楼寻旧帛",
+  "眠根药窟采古方",
+  "九曲青萝辨归处",
+  "千声画窟寻羽音",
+  "百脉回声窟证血脉",
+  "双界潮闸镇临虚",
+  "经纬千结护灵蚕",
+  "伏蜇赤砾定药路",
+  "回澜镜汀平水契",
+  "万行古道议共路",
+  "观岳察脉守承川",
+  "断契石廊续古盟",
+  "退潮盐宫探旧滩",
+  "叠岳遗枢镇古脉",
+  "承川旧衡定古堰",
+  "养火万程护陶路",
+  "遗火孤庐寻旧城",
+  "藏息医舍辨残侵",
+  "借面行馆辨真求援",
+  "末航星环溯劫痕",
+  "逆雨缄声溯古学",
+  "噬影残垣护灰穗",
+  "虚海飞舟护星航",
+  "飞升初落寻旧籍",
+  "万族奇市辨残宝",
+  "古驿界碑溯遗盟",
+  "星野失途护商队"
+]);
+
+// 引子只提供可发现范围，记录须由正文对应的变量更新确认。发现不创建历练。
+function syncDiscoveredPlots(data, old, hint) {
+  const event = data.事件;
+  const discovered = new Set(Array.isArray(old?.事件?.已发现剧情) ? old.事件.已发现剧情 : []);
+  if (DISCOVERABLE_PLOTS.has(hint) && Array.isArray(event.已发现剧情) && event.已发现剧情.includes(hint)) {
+    discovered.add(hint);
+  }
+  // 已开幕的剧情由历练本身标识，不再占用待开幕列表。
+  event.已发现剧情 = [...discovered].filter(name => DISCOVERABLE_PLOTS.has(name)
+    && data.历练[name]?.类别 !== '剧情' && !hasCompletedEvent(event.已完成事件, name));
+}
+
 function syncFocusedPlotIndex(variables, previousVariables) {
   const data = variables?.stat_data, old = previousVariables?.stat_data;
   const event = data?.事件;
@@ -2728,7 +2846,11 @@ function syncFocusedPlotIndex(variables, previousVariables) {
   if (old?.事件?.聚焦模式) event.聚焦模式 = old.事件.聚焦模式;
   // 先执行一次性事件自动记账（暂停模式不影响独立小事件的自动记账与锁死）。
   const startedEpoch = dailyUpdateEpochs.get(variables);
-  autoBookkeepOneTimeEvents(event, old?.事件, startedEpoch === undefined || startedEpoch === dailyChatEpoch);
+  const sameChat = startedEpoch === undefined || startedEpoch === dailyChatEpoch;
+  autoBookkeepOneTimeEvents(event, old?.事件, sameChat);
+  const vars = sameChat ? getChatMetaVars() : null;
+  const hint = vars?.[PLOT_HINT_VAR];
+  if (vars) delete vars[PLOT_HINT_VAR];
   if (event.聚焦模式 === "暂停") {
     for (const name of Object.keys(FOCUSED_PLOT_PHASES)) {
       if (old?.历练?.[name]?.类别 === "剧情") data.历练[name] = _.cloneDeep(old.历练[name]);
@@ -2741,10 +2863,37 @@ function syncFocusedPlotIndex(variables, previousVariables) {
       completed.filter(name => !Object.hasOwn(FOCUSED_PLOT_PHASES, name)
         && !standalone.includes(name) && !hasCompletedEvent(Object.keys(PLOT_COMPLETED_ALIASES), name)),
     );
+    syncDiscoveredPlots(data, old, null);
     if (standalone.includes(old?.事件?.标题)) {
       Object.assign(event, { 标题: old.事件.标题, 阶段: old.事件.阶段, 开启: old.事件.开启 });
     } else Object.assign(event, { 标题: "", 阶段: "", 开启: false });
     return;
+  }
+  const selected = old?.事件?.标题;
+  const manual = event.聚焦模式 === '手动';
+  const locked = selected && (manual || old?.历练?.[selected]?.本幕进行中 === true);
+  // 普通线只有上轮已发现并选中，才可首次建历练。引子不能在同轮开幕或归档。
+  const protectedNames = Object.keys(FOCUSED_PLOT_PHASES).filter(name => {
+    if (locked && name !== selected) return true;
+    return DISCOVERABLE_PLOTS.has(name) && !old?.历练?.[name]
+      && (name !== selected || !old?.事件?.已发现剧情?.includes(name));
+  });
+  if (protectedNames.length) {
+    const protectedKeys = new Set(protectedNames.map(normalizeEventName));
+    for (const [canonical, aliases] of Object.entries(PLOT_COMPLETED_ALIASES)) {
+      if (protectedKeys.has(normalizeEventName(canonical))) {
+        for (const alias of aliases) protectedKeys.add(normalizeEventName(alias));
+      }
+    }
+    if (selected && !protectedNames.includes(selected)) {
+      for (const key of getCompletedEventAliasSet(selected)) protectedKeys.delete(key);
+    }
+    event.已完成事件 = mergeCompletedEvents(old?.事件?.已完成事件,
+      event.已完成事件.filter(name => !protectedKeys.has(normalizeEventName(name))));
+    for (const name of protectedNames) {
+      if (old?.历练?.[name]?.类别 === '剧情') data.历练[name] = _.cloneDeep(old.历练[name]);
+      else if (data.历练[name]?.类别 === '剧情') delete data.历练[name];
+    }
   }
   for (const [name, allowed] of Object.entries(FOCUSED_PLOT_PHASES)) {
     const task = data.历练?.[name];
@@ -2766,10 +2915,19 @@ function syncFocusedPlotIndex(variables, previousVariables) {
       else delete data.历练[name];
     }
   }
+  syncDiscoveredPlots(data, old, hint);
+  if (locked && !standalone.includes(selected)) {
+    event.标题 = selected;
+  }
   if (event.标题 && hasCompletedEvent(event.已完成事件, event.标题)) {
     Object.assign(event, { 标题: '', 阶段: '', 开启: false });
+    if (manual) event.聚焦模式 = '自动';
   }
   if (standalone.includes(event.标题)) return;
+  // 手动选择或自由模式下明确追索已发现的引子，下一轮仍由调度器核验首幕门限。
+  if (event.已发现剧情.includes(event.标题) && old?.事件?.已发现剧情?.includes(event.标题)) {
+    event.阶段 = ''; event.开启 = false; return;
+  }
   const current = data.历练?.[event.标题];
   if (current?.类别 === '剧情' && current.本幕进行中 === true && !hasCompletedEvent(event.已完成事件, event.标题)) {
     event.阶段 = current.阶段; event.开启 = true; return;

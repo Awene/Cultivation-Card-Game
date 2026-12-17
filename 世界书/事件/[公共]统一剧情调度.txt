@@ -1,9 +1,11 @@
 <%_
 const plotRuntime = (()=>{const modules=[function(module,exports){"use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.rankAtLeast = exports.worldIn = exports.raceOf = exports.favorOf = exports.branchOf = exports.hasOpening = exports.hasLoc = exports.regionOrPlace = exports.chapter = exports.always = exports.identity = exports.place = exports.rank = exports.realm = exports.regionOf = exports.world = void 0;
+exports.rankAtLeast = exports.worldIn = exports.raceOf = exports.favorOf = exports.branchOf = exports.hasOpening = exports.hasLoc = exports.regionOrPlace = exports.chapter = exports.always = exports.identity = exports.place = exports.rank = exports.realm = exports.regionOf = exports.world = exports.plotHooks = void 0;
 exports.dispatchPlots = dispatchPlots;
 exports.validatePlotRegistry = validatePlotRegistry;
+const hooks_1 = load(1);
+Object.defineProperty(exports, "plotHooks", { enumerable: true, get: function () { return hooks_1.plotHooks; } });
 const world = ({ data }) => String(data.地点?.世界 || '凡界').trim();
 exports.world = world;
 const regionOf = ({ data }) => String(data.地点?.地域 || '').trim();
@@ -55,16 +57,17 @@ function dispatchPlots(data, _action, plots, _daily = [], entries) {
     const diagnostics = [];
     const result = [];
     const event = data.事件 || {}, tasks = data.历练 || {}, ctx = { data };
+    const known = new Set(Array.isArray(event.已发现剧情) ? event.已发现剧情 : []);
+    const available = [];
+    let discovery = null;
     if (event.聚焦模式 === '暂停')
-        return { title: '', candidates: result, diagnostics };
+        return { title: '', candidates: result, discovery, diagnostics };
     const issues = validatePlotRegistry(plots, entries, false);
     diagnostics.push(...issues);
     for (const def of plots) {
         if (issues.some(x => x.includes('[' + def.name + ']')))
             continue;
         try {
-            if (event.聚焦模式 === '手动' && event.标题 && def.name !== event.标题)
-                continue;
             if (def.world && (0, exports.world)(ctx) !== def.world)
                 continue;
             if (event.已完成事件?.includes(def.name) || def.completedAliases?.some(n => event.已完成事件?.includes(n)))
@@ -92,21 +95,45 @@ function dispatchPlots(data, _action, plots, _daily = [], entries) {
             const eligible = active || chapter.gate(ctx);
             if (!eligible)
                 continue;
-            result.push({ title: def.name, phase: chapter.name, active, eligible, condition: chapter.condition, order: def.order });
+            const candidate = { title: def.name, phase: chapter.name, active, eligible, condition: chapter.condition, order: def.order };
+            if (!task && !def.entry.startsWith('[事件]开局-')) {
+                if (!known.has(def.name)) {
+                    available.push(candidate);
+                    continue;
+                }
+                if (event.标题 !== def.name)
+                    continue;
+            }
+            result.push(candidate);
         }
         catch (error) {
             diagnostics.push('条件异常：[' + def.name + '] ' + String(error));
         }
     }
-    result.sort((a, b) => a.order - b.order || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0));
-    const current = result.find(c => c.active && c.title === event.标题) || result.find(c => c.active);
-    const candidates = current ? [current] : result;
-    return { title: current?.title || '', candidates, diagnostics };
+    const priority = (a, b) => a.order - b.order || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0);
+    const next = available.sort(priority)[0];
+    if (next) {
+        const hook = hooks_1.plotHooks[next.title];
+        if (hook)
+            discovery = { title: next.title, hook };
+        else
+            diagnostics.push('缺少剧情引子：[' + next.title + ']');
+    }
+    result.sort(priority);
+    const openings = new Set(plots.filter(p => p.entry.startsWith('[事件]开局-')).map(p => p.name));
+    const current = event.标题 ? result.find(c => c.title === event.标题)
+        : result.find(c => c.active) ?? result.find(c => openings.has(c.title)) ?? result[0];
+    return { title: current?.title || '', candidates: current ? [current] : [], discovery, diagnostics };
 }
 function validatePlotRegistry(plots, entries, strict = true) {
     const issues = [];
+    const names = new Map(), keys = new Map();
     for (const p of plots) {
-        if (!p.name || !p.entry || !Number.isFinite(p.order) || (entries && !entries.includes(p.entry)) || plots.filter(x => x.name === p.name || x.entry === p.entry).length !== 1)
+        names.set(p.name, (names.get(p.name) ?? 0) + 1);
+        keys.set(p.entry, (keys.get(p.entry) ?? 0) + 1);
+    }
+    for (const p of plots) {
+        if (!p.name || !p.entry || !Number.isFinite(p.order) || (entries && !entries.includes(p.entry)) || names.get(p.name) !== 1 || keys.get(p.entry) !== 1)
             issues.push('无效或重复注册：[' + p.name + ']');
         if (!p.chapters.length || new Set(p.chapters.map(c => c.name)).size !== p.chapters.length || p.chapters.some(c => !c.name || !c.condition || typeof c.gate !== 'function'))
             issues.push('无效幕次：[' + p.name + ']');
@@ -119,23 +146,129 @@ function validatePlotRegistry(plots, entries, strict = true) {
 },
 function(module,exports){"use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.plotHooks = void 0;
+exports.plotHooks = {
+    五毒教梦茧: '五毒教弟子说起筑基时该结什么蛊，几种说法争得面红耳赤。偏有人提了句“五毒同结”，四下忽然安静下来。要问这话究竟出自哪段旧传，得找总坛的传功长老。',
+    五毒圣女幽月情缘: '百草瘴的药圃近来有件趣事。辛凉的毒草味里，偶尔会飘出一缕甜得发腻的饴香。附近弟子说起这事都忍着笑，偏又没人肯指明，究竟是谁在那片药圃里躲清静。',
+    桃源一梦换浮生: '泽上随水漂来一片桃花，瓣尖还卷着一滴透亮的露。再看上游，芦苇间竟断断续续缀着一线新红。熟悉水路的人却说，西南乱峰那一带尽是石壁，哪来的桃林？',
+    朝祖荣光藏噬魂: '十万大山里响起一声悠长的古号，余音未歇，山那头已有别族的号声接上。七族的年轻妖修正往妖祖谷赶，族中传来的喜讯说，万妖朝祖殿又有了开门的征兆。',
+    沉郢九歌抢残简: '郢城临水的茶肆里，有人拿出半张古巫残拓，纸边泡得起了毛，临水一侧的墨痕却还分明。有人说这几笔像极了沉郢古都外郭的刻纹，恰巧那头的水雾近来也不安生。',
+    猩红血莲断残劫: '永恒谷东缘的风向来冷得刺骨，这一阵却带着股湿热黏腻的甜腥气。断脊岭背风处，暗红的潮雾正沿着碎骨间的洼地往外漫，与青灰阴气一碰，铁锈味就浓一分。',
+    幽冥永恒探九幽: '“笃、笃、笃——笃。”边邑封井的告示上特地标了这四下叩声的长短。井口已贴了两道封印，井底仍敲个不停。去过千棺谷外岸的人说，那边的悬棺也照这个拍子响。',
+    龙潜凤栖定妖盟: '万妖盟的巡查告示上，两桩怪事记在了同一天。幼龙栖身的浅水突然浑得看不见底，梧桐山脚也冒起了异火。两族都收紧了巡防，执礼却约在公开交接处当面对质。',
+    百草幽潭破畸变: '翠玉丘东麓，百草幽潭旁有片药坡让翠灵部用竹栏封了。药农们最熟悉的那股辛香里，如今掺进了一丝铁腥气。造物殿贴出的勘验告示上，画着同批药草长出的两副模样。',
+    女娲止水镇鸿蒙: '楚天沿岸的通行告示新添了四个字：“反向顶浪”。几名老舟师凑在一处，指着南冥大渊候验航道传回的测痕直摇头，明明是顺水行船，浪头却迎着船首一层层往上叠。',
+    天玄问剑照初心: '万剑坪新秀演剑，有一式挑雪成花，喝彩声几乎盖过了剑鸣。飞雪剑脉的白秋禾却只问了一句收剑时的事。如今同门私下比画这一招，都要多看一眼自己持剑那侧的肋下。',
+    葬剑残歌问旧锋: '葬剑冢外坪传来一声断弦似的低鸣，隔着数列剑，又有另一截残刃把尾音续了起来。守在外头的同门提醒，歌声虽好听，雪地上那些无端裂开的细缝可都是剑意削出来的。',
+    承天剑台照锋芒: '承天岳顶一道剑光分开云海，重阳古台露出了石阶。各派剑修已在外台聚首，才报过山门，便有人被风中一声金铁轻响引得低头去看，脚下千年的剑痕竟还棱角分明。',
+    沙陵铜令换班客: '拜日金都以南忽有一截沙脊塌了，隔了片刻，闷雷似的轰鸣才从沙下翻上来。商旅说那片流沙还在往下漏，底下露出了半扇青铜巨门，门钉上的绿锈远远都能瞧见。',
+    玉女寒麓解心霜: '无垠雪山北麓运道挂起了撤线榜，羲皇古朝的联署使节也断了音讯。查问此事的人带来一个疑处，遗下的朝廷印袋旁有张领路签，同一张签上，怎么偏偏盖了两回章？',
+    圣火沉日溯古殿: '柔风港的引航灯沿礁灭了整整两段，扑灭灯火的竟是一口烫人的热风。港务正公开求勘，潜队从外礁带回一片刻着古铭的碎片，还说水下有道能灼伤人的红光。',
+    青鸟玉山问神柱: '三青鸟亭传出一则报讯，昆吾石塬的出水立标有一支露了干底。同一带的中央暗河却仍听得见水声。白灰被旱风吹得满地走，往日取水的人都在打听这支侧流去了哪里。',
+    菩提舍利镇蜃楼: '万佛舍利塔外，盐泥护印抖出了一道错格的重影。楼兰旧地也传来救商的消息，分明循着熟路往绿洲走，商队却转进了古渠。若已近渠口，只引出暗处折回的水声。',
+    烬阳辨丹问真价: '半价的木牌竖到了烬阳城颜家丹铺门前。商行掌柜一磕漆瓶，隔着温匣冒出的白气嚷道：“同样一颗丹，凭什么你家卖双倍？”这场当街叫阵，转眼就传遍了坊市。',
+    极光辨影寻同归: '极光岬冰崖上挑起一道青白光柱，积雪覆盖的冰缝深处隐约照出两扇厚门。峡湾传来的消息里，鲸语者说得最叫人摸不着头脑：“进去寻东西，先认得谁同你进了门。”',
+    归墟刀痕止步录: '极冥渊外的海面平得像块黑曜石，一线从深海映起的斜影却把海天一并切开。那是归墟旧伤留下的刀痕，裂隙开合间隐有黑气上翻。近渊三百里，最忌动用空间术。',
+    星陨旧契照库门: '星陨堡又到了十年一度的地宫清点。沙裔商邦放出雇护的消息，议会封签已经备齐，执事手里还带着七星钥。几名商旅听见要下地宫，先打听的却是那本压在陨铁下的旧账。',
+    聆风锦绣辩商契: '锦绣城驳岸只卸过一批桑丝绸货，摆出来的两份缴契却怎么也对不上。经收时众人都听见了唱价，偏偏落了印的副本又多出一笔转运税。如今货案公开，两份都能查阅。',
+    千骨血池断密祭: '不周残脊的边镇又贴出了失踪商旅的清单。断魂渡外坡倒是寻着了一辆营车，货箱一只也没少，赶车人却不见了。风吹冰碴扑在车壁上，车里迟迟没有一声回应。',
+    玄龟海宫溯鲲渊: '玄冰浮海的罗盘失灵早就不稀奇，可沧澜巡舟接连两次失标，竟都在同一片浮冰礁带。公开航图上两处旧记号并排空着，巡舟带去核对的岸镜倒影又偏了位置。',
+    蜃楼盐泽寻古商: '商路驻点挂出一张残商标拓样，货号取自一枚锈蚀的旧坠。老商人辨出那是苍狼汗国的驼队旧号，越算越觉得不对劲，那支驼队最后一次出现在盐泽，已是一百年前。',
+    北辰问学济民生: '北辰学宫的明堂里，一篇沿天江遍铺灵阵的策论正讲到精彩处。阮卿颜等学子坐定，才添茶问起第二年阵纹磨损的开销。堂外也有人拨起算筹，替这道治水题算起了账。',
+    镇魔错名寻真凶: '镇魔司追缉噬魂邪修的帖子传了开来，缉帖上的姓名竟和一名书生分毫不差。差役催着拿人，书生手里还攥着半沓课稿。有人追问，除了姓名，原案可还记下别的凭据？',
+    试玉照心知所止: '中州沃野一座古丘下，试玉殿的玉门正向内让开。殿里分明不曾点灯，廊壁上却已晃过一段似曾相识的光影。湿土气沿着石阶往上涌，门外也能瞧见那一线暖光。',
+    七曜古历辨真星: '七曜星光在藏星陉上空转齐，浑成一壁的星岩忽然簌簌落灰。岩缝里透出湿气，底下竟露出半截磨圆的门槛。古迹附近的人议论，这道窟门从前究竟迎过多少来客？',
+    问道林下辩古阵: '万木悟道古林外的寻人告示被水汽浸得发皱。几名采药客只打算在外围挖些首乌、采几株灵兰，早该回来了。有人沿着林缘岔路去寻，兜了一圈，竟又绕回了原处。',
+    窥天残台断星蚀: '七曜连峰外山传来撤岗求援的消息。引人回山的牌子还立在原处，牌上的星位却是倒着刻的。崩星坪那头星光乱得厉害，照着牌上辨路，倒叫人不敢再往前迈一步。',
+    大禹故渎定皇脉: '中州沃野连日无雨，田埂上的鞋印却一脚比一脚深。水从草根下往上洇，连残枰岭外坡的干石上也浮出了纵横交错的湿线。县里递来的水患急报，最急的是下游。',
+    沉雾百花解痴心: '百花冢还没到开的时候，葬花坞外的花畦却飘出了异香。几名采药客明明已经走出坞口，还在田边一圈圈地打转。沉雾药庐传来的求诊消息里，特意提到了那缕花香。',
+    天衍榜下藏暗局: '商修拿一张露着水镜榜阔栏的抄件压住货盘，催客人趁阵材涨价前下手。灵石都快递出去了，盘里一道本该熄灭的槽纹却还绕着微光。旁人正争这份榜抄究竟准不准。',
+    龙筋镇魔问贪心: '归墟涡壁上那一列锈死的断戈，随一声闷响齐齐偏了尖。探险接引提起这事，指路只肯指向尚能回流的一侧，还压低声音叮嘱：“若有战影问你是哪边的，别急着答。”',
+    太初梦海照真我: '暘谷的海面还映着霞色，眠海方向的白雾却连一丝金光都不沾。两侧的浪头拍过来，一到雾边就没了声。若已近了浓雾，寂静里才隐约听得见一道绵长的鼾息。',
+    古炉丹香争绝丹: '巨蕈菌海采药营里，新割下的菌草竟带了一股烘丹香。采药人说，丹香岛的湿雾里也有这么一缕干热。老练的丹师却皱起眉头，嫌这甜味里有股炉渣泡久了才有的沤气。',
+    蓬莱三岛问仙路: '雾潮漫上蓬莱渡口，验船桩前吵得连催舟声都快听不见了。这批渡令里有几张寻不到真保人，偏偏持令的人都说，雾外有人等着接引。如今只等拿接人名单来对。',
+    日浴金渊护扶桑: '扶桑城迎日的灵木，靠海一面的枝梢竟一寸寸焦了。晨潮退去已有些时候，湿咸海风里还裹着闷烧的炭气。沿岸贴出的受灾告示说，暘谷外岸的暗涌里还有倒火。',
+    碧落镇水定古堰: '悬河与天江交汇处的回涌拦住了货船，翻起的浑沫里翻着腥气。岸上船户正忙着清点丢了多少货，水下海族也传来失货的消息。连走惯两条水道的老船家都犯了难。',
+    孢光丹隐寻古方: '菌海外缘逸出的孢雾带着陈旧的焦药味。货行封样循海路送到流芳岛时，百药谷的湿石壁上恰好浮出几笔暗青丹纹。琉璃丹宗正公开征集两地的异常样本，想放在一处比验。',
+    璇玑百炉问天工: '韩漱金在万机斗场试一具能替凡人抬闸的样机。',
+    无字神殿问古纹: '恰逢星鸣，无声极光下的第二环山浮出无框白门。',
+    留梦画舫交易记: '雨夜，留梦画舫靠岸，空席间飘出一句没唱完的戏词。',
+    无主机藏试愿录: '一座无主机藏悄然现身。空厅里，一叠试样正演示如何搬开堵住救援通路的重梁。',
+    白垣七柱辩真誓: '共同护渠的旧契忽在天律柱上叠出两道履约回纹。',
+    柱根回廊探誓源: '恰遇几根天律柱同时反响，两套互斥的祖谱文字在断谱石门上轮替。',
+    百梦诊宫解同梦: '恰逢静梦林数人梦见同一张候诊牌，桂枝在雾里结成诊宫。',
+    自名铸城定器魂: '恰逢一次器灵署名活动后，百工署名墙浮出无人刻过的名字。',
+    澄珠清流护珊庭: '明珠珊庭浅礁忽有浊水倒灌，珠听弦用试声找出回流来的方向，绯砚汐拿出公用引水设施的旧图，澜照珩愿承担宗门应急护阵。',
+    珠匣潮藏辨旧契: '珠阙城外的旧商会封库恰遇潮退显出侧隙，库禁松动冲出旧封签。',
+    黑玻璃旧炉心镇火: '赤炉山旧侧峰的冷却炉腔忽裂开一道熔压缝，热光隔黑玻壁映成两道。',
+    无源生海庭溯源: '分泉外廊的常规标尺忽在同一刻给出相反压差，晶听素请来客到外流台地比对独立尺度。',
+    百卉古圃护新种: '千种圃一批由阮青畦试育的新种，在古圃背水一侧早开，向阳一侧却同时蔫下。',
+    雾汀失渡寻旧灯: '镜泊东岸恰遇雾潮，三处旧灯标串出陌生水路。',
+    留春旧苑解花执: '芳洲南缘旧园恰逢两宗联检外门，花枝在停候花径反复抽芽，短时遮去退路。',
+    千候回廊定霜候: '分泉岭异动，四向候门的霜线刚退又生。',
+    九曲青萝辨归处: '问归桥试幻显出同一张荐帖被两个不同人物投递的场景。',
+    千声画窟寻羽音: '强雨刚洗去旧窟的封口砂层，赤壁门室露出叠翅画层。',
+    百脉回声窟证血脉: '数支血脉共鸣恰在岩门外叠发，族纹外壁上同一道迁路朝两边同时亮起。',
+    双界潮闸镇临虚: '潮生内海外缘岩堤突然渗压，岸上标记跟随水浪退去后仍在颤动。',
+    观岳察脉守承川: '承川盆地一条渠的水尺涨了，邻井却同时回落。',
+    断契石廊续古盟: '见契堂外壁勘验结束，风字崖后的录誓门出现未干般的血印纹。',
+    退潮盐宫探旧滩: '多年低水位恰逢持续退风，白汀内海东岸旧盐滩露出盐宫。',
+    叠岳遗枢镇古脉: '照层壁突响，深壑旧检修刻记被一段新裂隙截断。',
+    遗火孤庐寻旧城: '旧图的一处维护槽和折翼天阶外墙的避难记号接近。',
+    藏息医舍辨残侵: '悬湖半镜的旧配水口积着两层颜色不同的水垢，医舍里恰有几份相似的病案。',
+    借面行馆辨真求援: '一段求援光讯反复在借面行馆窄窗出现，接续的实物信号却有一回延迟。',
+    末航星环溯劫痕: '归名碑屿一条空铭边刻了不完整的泊号。',
+    青岚回春辨疫脉: '河洛一架渠轮的储水中出现细碎灵光，受影响农田与邻田取自不同分水口。',
+    倒悬星宫校残图: '浮山在今次游历间临近星门大桥，临时虹桥的方向浮现异常偏移。',
+    失名祖殿问旧谱: '百氏祖庭北端的旧名牌又落下一层白屑，来辨名籍的混血支脉来客先认出门槛，愿给已表明来意的观察者指门。',
+    长风牧道护旧渠: '河床此番水落露出逆流石坡，长风泉口与九河田埂同时有偏流。',
+    银盾海门镇风涛: '海门的警烽显示平稳，两艘商船的过岬时刻却同时超出计划。',
+    九艺百阶辨真声: '百阶巡演试声后有人在同一句收尾时失神。',
+    融雪空庭定水契: '圣山初融，瀑后露出一座空庭。丰穗弥音带来了旧时分水的记录。',
+    无主誓庭立新衡: '七柱在本次大陆议案递交后齐拒记录，议庭地下露出第八段阶梯。',
+    衡岳璧泉定地脉: '旧水尺与当日出水方向相反。',
+    绛霞地火护新窑: '晴酿新窑屡有同一段回火，苏晴棠请宁秤月提供本国正规工坊封样。',
+    织雨藏楼寻旧帛: '芳津旧织户想查水灾前的交货标记。',
+    眠根药窟采古方: '一批菌样的温降与旧药床纹路不合。',
+    经纬千结护灵蚕: '绮罗城城防织阵新换的丝列出现同样反结，蚕户却已将下一批交货日期写进契纸。',
+    伏蜇赤砾定药路: '运药驿路起了同批残粉引发的异常，蛇既白先收下匿名商路伤情，沙问泉提出绕路同时核算补给。',
+    回澜镜汀平水契: '镜汀南汊水面骤降，常载风道补给的浅船搁住，丹翎城随即收到断粮时刻。',
+    万行古道议共路: '兽群刚越过百川西南古道，露出一道旧标。',
+    照渊幽灯辩古史: '幽灯城的一页旧海潮记录突然被商户援引用于沿坡灯费争议。',
+    青绡寒灯护暖渠: '暖镜城的通息井换温时忽然失暖，绡根城苗圃也传来温流减供的消息。',
+    层纹始生护古床: '初生海床的外坡开出一道新沉积纹，商人想把层次当作新床占用的凭据。',
+    垂天双阙定海约: '一艘重商舟凭空港货约占了水舱泊位，等着经升潮井换乘的居民挤在岸边。',
+    承川旧衡定古堰: '承川与长苇送来的两处实测都说水位上升，叠在古图上却分别属于两次改渠。',
+    养火万程护陶路: '铜釉商队接到赤屏路段塌基的报信，旧矿庭外测传出回声。',
+    逆雨缄声溯古学: '逆雨钟楼外阶的铜铃影固定，水滴却沿不同方向上飘；一条残缺报时刻印似学宫旧编号。',
+    噬影残垣护灰穗: '噬影城垣的影子斜向虚空，触距与目测相差一段。',
+    虚海飞舟护星航: '港口收到待复核的船货封签，或现乘航舟在乱流里出现不同步的舷震。',
+    飞升初落寻旧籍: '接待处有个刚飞升的下界来客。掮客正向他兜售一纸能验明身份的文书。',
+    万族奇市辨残宝: '交易会一枚号称出自旧器的残环在试响时比实物刻痕早一拍，登记货号上另有相同暗记。',
+    古驿界碑溯遗盟: '驿道边一段挡墙局部塌落，露出旧碑背的异地计征刻字，有旅客顺口把它当成今日免征凭据。',
+    星野失途护商队: '跨城药材队被一股顺坡或顺流反涌的脉雾截断回路，标尺在两个方向重复读出同一距离。',
+};
+
+},
+function(module,exports){"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
 exports.registeredDaily = exports.registeredPlots = void 0;
 exports.resolvePlotFocus = resolvePlotFocus;
 const core_1 = load(0);
-const beijing_1 = load(2);
-const common_1 = load(3);
-const dongtu_1 = load(4);
-const lingjieCangming_1 = load(5);
-const lingjieCommon_1 = load(6);
-const lingjieLingjing_1 = load(7);
-const lingjieShengyin_1 = load(8);
-const lingjieTaichu_1 = load(9);
-const lingjieWanshou_1 = load(10);
-const lingjieXingzhui_1 = load(11);
-const lingjieYunluo_1 = load(12);
-const nanjiang_1 = load(13);
-const xiyu_1 = load(14);
-const zhongyuan_1 = load(15);
+const beijing_1 = load(3);
+const common_1 = load(4);
+const dongtu_1 = load(5);
+const lingjieCangming_1 = load(6);
+const lingjieCommon_1 = load(7);
+const lingjieLingjing_1 = load(8);
+const lingjieShengyin_1 = load(9);
+const lingjieTaichu_1 = load(10);
+const lingjieWanshou_1 = load(11);
+const lingjieXingzhui_1 = load(12);
+const lingjieYunluo_1 = load(13);
+const nanjiang_1 = load(14);
+const xiyu_1 = load(15);
+const zhongyuan_1 = load(16);
 exports.registeredPlots = [
     ...common_1.commonPlots,
     ...nanjiang_1.nanjiangPlots,
@@ -1909,13 +2042,13 @@ exports.zhongyuanDaily = [
     { name: '望仙城坊市见闻', entry: '[事件]中原-望仙城坊市见闻' },
 ];
 
-}],cache={};function load(id){if(cache[id])return cache[id].exports;const module={exports:{}};cache[id]=module;modules[id](module,module.exports);return module.exports;}return {...load(0),...load(1)};})();
-const snapshot = getMessageVar('stat_data', { defaults: {} }) || {};
-const decision = plotRuntime.dispatchPlots(snapshot, '', plotRuntime.registeredPlots, plotRuntime.registeredDaily, ["➤背景设定-start","世界设定-世界观","世界设定-五行生克","世界设定-生命种族","世界设定-修为境界","世界设定-经济系统","世界设定-伦理","世界设定-灵根与体质","世界设定-物品功法","世界设定-技艺","➤背景设定-end","➤世界信息-start","世界层级","[mvu_plot]地域-凡界-中原","[mvu_plot]地域-凡界-东土","[mvu_plot]地域-凡界-西域","[mvu_plot]地域-凡界-南疆","[mvu_plot]地域-凡界-北境","[mvu_plot]地域-灵界-沧溟大陆","[mvu_plot]地域-灵界-圣银大陆","[mvu_plot]地域-灵界-星坠大陆","[mvu_plot]地域-灵界-灵境大陆","[mvu_plot]地域-灵界-太初大陆","[mvu_plot]地域-灵界-万兽大陆","[mvu_plot]地域-灵界-殒落大陆","[mvu_plot]地域-冥界","➤世界信息-end","➤人物信息-start","[mvu_plot]人物-北境-千机门","[mvu_plot]人物-北境-南风国","[mvu_plot]人物-北境-沙裔商邦","[mvu_plot]人物-北境-沧澜王朝","[mvu_plot]人物-北境-烬阳城","[mvu_plot]人物-北境-盐镜社","[mvu_plot]人物-北境-聆风斋","[mvu_plot]人物-北境-苍狼汗国","[mvu_plot]人物-北境-血莲密教","[mvu_plot]人物-西域-天玄剑宗","[mvu_plot]人物-西域-拜火坛","[mvu_plot]人物-西域-玉女宗","[mvu_plot]人物-西域-羲皇朝","[mvu_plot]人物-西域-赤焰拜日国","[mvu_plot]人物-西域-青鸟门","[mvu_plot]人物-南疆-万妖盟-潜龙族","[mvu_plot]人物-南疆-万妖盟-落凤族","[mvu_plot]人物-南疆-万妖盟-青丘狐族","[mvu_plot]人物-南疆-五毒教","[mvu_plot]人物-南疆-千形宗","[mvu_plot]人物-南疆-大祀王朝","[mvu_plot]人物-南疆-幽冥府","[mvu_plot]人物-南疆-楚天王朝","[mvu_plot]人物-南疆-湘灵阁","[mvu_plot]人物-东土-临渊城","[mvu_plot]人物-东土-合欢宗","[mvu_plot]人物-东土-天衍楼","[mvu_plot]人物-东土-广寒宫","[mvu_plot]人物-东土-扶桑城","[mvu_plot]人物-东土-琉璃丹宗","[mvu_plot]人物-东土-碧落海族","[mvu_plot]人物-东土-聚仙城","[mvu_plot]人物-东土-蓬莱仙宗","[mvu_plot]人物-中原-中州散修","[mvu_plot]人物-中原-乾元皇室","[mvu_plot]人物-中原-净世军","[mvu_plot]人物-中原-北辰学宫","[mvu_plot]人物-中原-星蚀宗","[mvu_plot]人物-中原-望仙城","[mvu_plot]人物-中原-萝武门","[mvu_plot]人物-中原-通济城","[mvu_plot]人物-中原-镇魔司","[mvu_plot]人物-中原-问道仙宗","[mvu_plot]人物-中原-雾林木灵","[mvu_plot]人物-星坠大陆-曜天神宫","[mvu_plot]人物-星坠大陆-万象学宫","[mvu_plot]人物-星坠大陆-观星司","[mvu_plot]人物-星坠大陆-璇玑天工宗","[mvu_plot]人物-星坠大陆-青岚回春谷","[mvu_plot]人物-星坠大陆-守一台","[mvu_plot]人物-星坠大陆-镜心乐府","[mvu_plot]人物-星坠大陆-观潮舟宗","[mvu_plot]人物-星坠大陆-曜京","[mvu_plot]人物-星坠大陆-九河皇朝","[mvu_plot]人物-星坠大陆-烟水十二城盟","[mvu_plot]人物-星坠大陆-长风牧国","[mvu_plot]人物-星坠大陆-南溟商国","[mvu_plot]人物-星坠大陆-玲珑城","[mvu_plot]人物-圣银大陆-十二柱神庭","[mvu_plot]人物-圣银大陆-明辩学宫","[mvu_plot]人物-圣银大陆-天冠城-飞禽信使盟","[mvu_plot]人物-圣银大陆-天冠城","[mvu_plot]人物-圣银大陆-白垣七城盟","[mvu_plot]人物-圣银大陆-银盾战庭","[mvu_plot]人物-圣银大陆-月桂医谕院","[mvu_plot]人物-圣银大陆-琴浪海邦","[mvu_plot]人物-圣银大陆-千帆城","[mvu_plot]人物-圣银大陆-月桂城-静梦林","[mvu_plot]人物-圣银大陆-柱环城","[mvu_plot]人物-圣银大陆-丰穗田邦","[mvu_plot]人物-圣银大陆-穗冠城-银榄长坡","[mvu_plot]人物-圣银大陆-穗冠城-三谷水表厅","[mvu_plot]人物-圣银大陆-赤陶百工宗","[mvu_plot]人物-圣银大陆-赤陶工城联合","[mvu_plot]人物-圣银大陆-赤陶城","[mvu_plot]人物-圣银大陆-苍角牧盟","[mvu_plot]人物-圣银大陆-逐风城","[mvu_plot]人物-圣银大陆-九艺诗院","[mvu_plot]人物-灵境大陆-百卉仙宫","[mvu_plot]人物-灵境大陆-衡岳石庭","[mvu_plot]人物-灵境大陆-四时观","[mvu_plot]人物-灵境大陆-素问山","[mvu_plot]人物-灵境大陆-绛霞窑宗","[mvu_plot]人物-灵境大陆-听潮水府","[mvu_plot]人物-灵境大陆-芳洲国","[mvu_plot]人物-灵境大陆-白璧诸城","[mvu_plot]人物-灵境大陆-镜泊国","[mvu_plot]人物-灵境大陆-长晴国","[mvu_plot]人物-灵境大陆-养真院","[mvu_plot]人物-灵境大陆-青篁驿","[mvu_plot]人物-灵境大陆-芳津城-织雨坊","[mvu_plot]人物-灵境大陆-花隐集","[mvu_plot]人物-灵境大陆-百香驿","[mvu_plot]人物-灵境大陆-照汀城-镜泊河渡","[mvu_plot]人物-万兽大陆-镇岳山盟","[mvu_plot]人物-万兽大陆-千翎崖","[mvu_plot]人物-万兽大陆-九曲丘","[mvu_plot]人物-万兽大陆-回芳谷","[mvu_plot]人物-万兽大陆-经纬宫","[mvu_plot]人物-万兽大陆-百工巢","[mvu_plot]人物-万兽大陆-伏蜇洞","[mvu_plot]人物-万兽大陆-回澜府","[mvu_plot]人物-万兽大陆-群潮庭","[mvu_plot]人物-万兽大陆-百川国","[mvu_plot]人物-万兽大陆-丹翎崖国","[mvu_plot]人物-万兽大陆-青萝山国","[mvu_plot]人物-万兽大陆-通壤城盟","[mvu_plot]人物-万兽大陆-盐泉驿盟","[mvu_plot]人物-万兽大陆-绮罗国","[mvu_plot]人物-万兽大陆-镜汀城盟","[mvu_plot]人物-万兽大陆-潮生湾盟","[mvu_plot]人物-万兽大陆-暖川集","[mvu_plot]人物-万兽大陆-丹翎城","[mvu_plot]人物-万兽大陆-萝阴城","[mvu_plot]人物-万兽大陆-会川城","[mvu_plot]人物-万兽大陆-冷灯驿","[mvu_plot]人物-万兽大陆-绮罗城","[mvu_plot]人物-万兽大陆-镜汀城","[mvu_plot]人物-万兽大陆-潮生港","[mvu_plot]人物-沧溟大陆-澄珠宫","[mvu_plot]人物-沧溟大陆-明珠城邦盟","[mvu_plot]人物-沧溟大陆-珠阙城","[mvu_plot]人物-沧溟大陆-青绡苑","[mvu_plot]人物-沧溟大陆-青绡海国","[mvu_plot]人物-沧溟大陆-绡根城","[mvu_plot]人物-沧溟大陆-回流天院","[mvu_plot]人物-沧溟大陆-环廊商盟","[mvu_plot]人物-沧溟大陆-环枢城","[mvu_plot]人物-沧溟大陆-寒灯台","[mvu_plot]人物-沧溟大陆-寒镜海国","[mvu_plot]人物-沧溟大陆-暖镜城","[mvu_plot]人物-沧溟大陆-赤炉山","[mvu_plot]人物-沧溟大陆-赤脊诸埠","[mvu_plot]人物-沧溟大陆-赤炉埠","[mvu_plot]人物-沧溟大陆-育海谷","[mvu_plot]人物-沧溟大陆-温苗海国","[mvu_plot]人物-沧溟大陆-温苗城","[mvu_plot]人物-沧溟大陆-听泉院","[mvu_plot]人物-沧溟大陆-栖泉集","[mvu_plot]人物-沧溟大陆-照渊书宫","[mvu_plot]人物-沧溟大陆-幽灯渊国","[mvu_plot]人物-沧溟大陆-幽灯城","[mvu_plot]人物-沧溟大陆-垂天阁","[mvu_plot]人物-沧溟大陆-海门港盟","[mvu_plot]人物-沧溟大陆-双阙港","[mvu_plot]人物-太初大陆-观岳道院","[mvu_plot]人物-太初大陆-承川古国","[mvu_plot]人物-太初大陆-负岳庭","[mvu_plot]人物-太初大陆-赤阶城","[mvu_plot]人物-太初大陆-听澜宗","[mvu_plot]人物-太初大陆-白汀诸城盟","[mvu_plot]人物-太初大陆-濡生谷","[mvu_plot]人物-太初大陆-潮根埠","[mvu_plot]人物-太初大陆-青井镇","[mvu_plot]人物-太初大陆-养火宗","[mvu_plot]人物-太初大陆-陶都","[mvu_plot]人物-太初大陆-长苇泽国","[mvu_plot]人物-太初大陆-万程院","[mvu_plot]人物-太初大陆-大风部盟","[mvu_plot]人物-太初大陆-问源关","[mvu_plot]人物-殒落大陆-遗火小庐","[mvu_plot]人物-殒落大陆-藏息医舍","[mvu_plot]人物-冥界-玄津宫","[mvu_plot]人物-冥界-澄川宗","[mvu_plot]人物-冥界-续灯观","[mvu_plot]人物-冥界-百骸山","[mvu_plot]人物-冥界-归尘台","[mvu_plot]人物-冥界-苔庭院","[mvu_plot]人物-冥界-阴都与驿野","[mvu_plot]人物-冥界-苇汀联埠","[mvu_plot]人物-冥界-百坊与青苔","[mvu_plot]人物-冥界-归灯集与独立人物","[mvu_plot]地域-地球","[mvu_plot]地球版凡界简述","[mvu_plot]人物-地球-中国","[mvu_plot]人物-地球-欧盟","[mvu_plot]人物-地球-英美","[mvu_plot]人物-地球-日本","[mvu_plot]人物-地球-俄罗斯","[mvu_plot]人物-地球-以色列","[mvu_plot]人物-地球-中东","[mvu_plot]人物-地球-印度","[mvu_plot]人物-地球-非洲","➤人物信息-end","➤NSFW-start","[mvu_plot][NSFW]基础指导","[mvu_plot][NSFW]单人","[mvu_plot][NSFW]多人","[mvu_plot][NSFW]性器信息","➤NSFW-end","[mvu_plot]灵感库-日常","[mvu_plot]灵感库-城镇","[mvu_plot]灵感库-秘境","➤规则-start","[核心系数总表]","[随机池]","[状态规则]","[角色生成规则]","[物品功法生成规则]","[任务发布规则]","[领悟规则]","[修为获取规则]","[突破规则]","[时间推进规则]","[轮回转生规则]","[战斗规则]","[非战斗判定规则]","[生产制作规则]","[宗门建设规则]","[compliance]","➤规则-end","[兼容]五毒教-梦茧旧线","[事件]五毒教-圣女","[事件]天玄剑宗-日常","[事件]西域-天玄问剑照初心","[事件]西域-葬剑残歌问旧锋","[事件]西域-承天剑台照锋芒","[事件]西域-沙陵铜令换班客","[事件]西域-雪山玉女沙海见闻","[事件]西域-玉女寒麓解心霜","[事件]西域-圣火沉日溯古殿","[事件]西域-青鸟玉山问神柱","[事件]西域-菩提舍利镇蜃楼","[事件]千机门-日常","[事件]北境-烬阳辨丹问真价","[事件]北境-极光辨影寻同归","[事件]北境-归墟刀痕止步录","[事件]北境-星陨旧契照库门","[事件]北境-烬阳锦绣坊市见闻","[事件]北境-聆风锦绣辩商契","[事件]北境-千骨血池断密祭","[事件]北境-玄龟海宫溯鲲渊","[事件]北境-蜃楼盐泽寻古商","[事件]中原-通济城见闻","[事件]中原-北辰问学济民生","[事件]中原-镇魔错名寻真凶","[事件]中原-试玉照心知所止","[事件]中原-七曜古历辨真星","[事件]中原-望仙城坊市见闻","[事件]中原-问道林下辩古阵","[事件]中原-窥天残台断星蚀","[事件]中原-大禹故渎定皇脉","[事件]中原-沉雾百花解痴心","[事件]东土-临渊海市拾珍","[事件]东土-天衍榜下藏暗局","[事件]东土-龙筋镇魔问贪心","[事件]东土-太初梦海照真我","[事件]东土-古炉丹香争绝丹","[事件]东土-蓬莱聚仙海岛见闻","[事件]东土-蓬莱三岛问仙路","[事件]东土-日浴金渊护扶桑","[事件]东土-碧落镇水定古堰","[事件]东土-孢光丹隐寻古方","[事件]湘灵阁-日常","[事件]南疆-桃源一梦换浮生","[事件]南疆-朝祖荣光藏噬魂","[事件]南疆-沉郢九歌抢残简","[事件]南疆-猩红血莲断残劫","[事件]南疆-翠玉千形山城见闻","[事件]南疆-幽冥永恒探九幽","[事件]南疆-龙潜凤栖定妖盟","[事件]南疆-百草幽潭破畸变","[事件]南疆-女娲止水镇鸿蒙","[公共]统一剧情调度","[公共]开局剧情调度","[事件]开局-五毒教-万毒祖窟","[事件]开局-合欢宗-医心问诊","[事件]开局-合欢宗-双头龙生灵","[事件]开局-合欢宗-古府秘塞","[事件]开局-合欢宗-百艳录","[事件]开局-广寒宫-冰棺遗民","[事件]开局-广寒宫-双鱼佩引","[事件]开局-散修-破庙拾简","[事件]开局-琉璃丹宗-尝百草","[事件]开局-萝武门-女娲遗石","[事件]开局-萝武门-溯光寻亲","[事件]开局-凡人-红尘辞别","[事件]开局-凡人-续根机缘","[事件]开局-散修-仙子诱宠","[事件]开局-散修-劫后余途","[事件]开局-散修-守兽相候","[事件]开局-散修-客店残图","[事件]开局-散修-法宝初醒","[事件]开局-散修-洞府遗珍","[事件]开局-散修-问道之始","[事件]开局-魔剑-煞中初醒","[事件]五毒教-日常","[事件]萝武门-日常","[事件]广寒宫-日常","[事件]琉璃丹宗-日常","[事件]五毒教-梦茧","[事件]灵界-星坠大陆-天槎港虚海见闻","[事件]灵界-星坠大陆-璇玑百炉问天工","[事件]灵界-星坠大陆-无字神殿问古纹","[事件]灵界-星坠大陆-留梦画舫交易记","[事件]灵界-星坠大陆-无主机藏试愿录","[事件]灵界-星坠大陆-曜京玲珑工坊见闻","[事件]灵界-星坠大陆-青岚回春辨疫脉","[事件]灵界-星坠大陆-倒悬星宫校残图","[事件]灵界-星坠大陆-失名祖殿问旧谱","[事件]灵界-星坠大陆-长风牧道护旧渠","[事件]灵界-圣银大陆-柱环城白石见闻","[事件]灵界-圣银大陆-白垣七柱辩真誓","[事件]灵界-圣银大陆-柱根回廊探誓源","[事件]灵界-圣银大陆-百梦诊宫解同梦","[事件]灵界-圣银大陆-自名铸城定器魂","[事件]灵界-圣银大陆-月桂赤陶市井见闻","[事件]灵界-圣银大陆-银盾海门镇风涛","[事件]灵界-圣银大陆-九艺百阶辨真声","[事件]灵界-圣银大陆-融雪空庭定水契","[事件]灵界-圣银大陆-无主誓庭立新衡","[事件]灵界-沧溟大陆-珠阙城珊市见闻","[事件]灵界-沧溟大陆-澄珠清流护珊庭","[事件]灵界-沧溟大陆-珠匣潮藏辨旧契","[事件]灵界-沧溟大陆-黑玻璃旧炉心镇火","[事件]灵界-沧溟大陆-无源生海庭溯源","[事件]灵界-沧溟大陆-环枢幽灯潜市见闻","[事件]灵界-沧溟大陆-照渊幽灯辩古史","[事件]灵界-沧溟大陆-青绡寒灯护暖渠","[事件]灵界-沧溟大陆-层纹始生护古床","[事件]灵界-沧溟大陆-垂天双阙定海约","[事件]灵界-灵境大陆-芳津城花市见闻","[事件]灵界-灵境大陆-百卉古圃护新种","[事件]灵界-灵境大陆-雾汀失渡寻旧灯","[事件]灵界-灵境大陆-留春旧苑解花执","[事件]灵界-灵境大陆-千候回廊定霜候","[事件]灵界-灵境大陆-照汀霞陶水窑见闻","[事件]灵界-灵境大陆-衡岳璧泉定地脉","[事件]灵界-灵境大陆-绛霞地火护新窑","[事件]灵界-灵境大陆-织雨藏楼寻旧帛","[事件]灵界-灵境大陆-眠根药窟采古方","[事件]灵界-万兽大陆-会川城山泽见闻","[事件]灵界-万兽大陆-九曲青萝辨归处","[事件]灵界-万兽大陆-千声画窟寻羽音","[事件]灵界-万兽大陆-百脉回声窟证血脉","[事件]灵界-万兽大陆-双界潮闸镇临虚","[事件]灵界-万兽大陆-绮罗镜汀烟水见闻","[事件]灵界-万兽大陆-经纬千结护灵蚕","[事件]灵界-万兽大陆-伏蜇赤砾定药路","[事件]灵界-万兽大陆-回澜镜汀平水契","[事件]灵界-万兽大陆-万行古道议共路","[事件]灵界-太初大陆-赤阶城崖市见闻","[事件]灵界-太初大陆-观岳察脉守承川","[事件]灵界-太初大陆-断契石廊续古盟","[事件]灵界-太初大陆-退潮盐宫探旧滩","[事件]灵界-太初大陆-叠岳遗枢镇古脉","[事件]灵界-太初大陆-承都陶都古镇见闻","[事件]灵界-太初大陆-承川旧衡定古堰","[事件]灵界-太初大陆-养火万程护陶路","[事件]灵界-殒落大陆-殒落残域行旅拾遗","[事件]灵界-殒落大陆-遗火孤庐寻旧城","[事件]灵界-殒落大陆-藏息医舍辨残侵","[事件]灵界-殒落大陆-借面行馆辨真求援","[事件]灵界-殒落大陆-末航星环溯劫痕","[事件]灵界-殒落大陆-逆雨缄声溯古学","[事件]灵界-殒落大陆-噬影残垣护灰穗","[事件]灵界-通用-虚海飞舟护星航","[事件]灵界-通用-飞升初落寻旧籍","[事件]灵界-通用-万族奇市辨残宝","[事件]灵界-通用-古驿界碑溯遗盟","[事件]灵界-通用-星野失途护商队","[initvar]变量初始化默认禁用","[mvu_plot]变量输出列表（额外API开）","[mvu_update]变量更新规则","变量输出列表（随主AI输出开）","[mvu_update]变量输出列表（额外API开）","[mvu_update]变量输出格式（随主AI输出开）","[mvu_update]变量输出格式（额外API开）","[mvu_update]变量格式强调","[mvu_plot]地域-传统地球"]);
-for (const issue of decision.diagnostics) console.warn('[统一剧情调度] '+issue);
+}],cache={};function load(id){if(cache[id])return cache[id].exports;const module={exports:{}};cache[id]=module;modules[id](module,module.exports);return module.exports;}return {...load(0),...load(2)};})();
+
+const data = getMessageVar('stat_data', { defaults: {} }) || {};
+const decision = plotRuntime.dispatchPlots(data, '', plotRuntime.registeredPlots);
 const result = {
-  ...decision,
   candidates: decision.candidates.map(c => ({ ...c, entry: plotRuntime.registeredPlots.find(p => p.name === c.title).entry })),
+  discovery: decision.discovery,
   daily: plotRuntime.registeredDaily,
 };
 _%><%- JSON.stringify(result) %>
