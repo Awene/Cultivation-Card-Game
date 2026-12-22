@@ -25,10 +25,13 @@ if (!worldAdvance && !discussion && !recordingDiscussion) {
   const archive = event.已完成事件 || [];
   const decision = JSON.parse(await getwi('[公共]统一剧情调度'));
   function recordNotes(text, title) {
-    const notes = text.split('\n').filter(line => /^(当前允许了解的幕次|本幕完成或退出标志|下一幕线索|进入条件)：|^\[[A-Z]+-\d+\]/.test(line));
+    const notes = text.split('\n').filter(line => /^(当前允许了解的幕次|本幕完成或退出标志|下一幕线索|进入条件)：|^\[(?:[A-Z]+-\d+|DQ-[A-Z]+-\d+-\d+)\]/.test(line));
     return '剧情历练：' + title + '\n' + notes.join('\n');
   }
-  if (event.聚焦模式 !== '暂停') {
+  // 与地球总览共用模式开关。旧档待回应仍走下方独立结算。
+  const traditionalEarth = world === '地球' && typeof getLocalVar === 'function'
+    && ['传统地球', '无灵气'].includes(getLocalVar('本格地球设定'));
+  if (!traditionalEarth && event.聚焦模式 !== '暂停') {
     if (event.标题 === '梦茧' && !archive.some(n => ['梦茧','五毒教梦茧'].includes(n))) {
       output.push(await getwi('[兼容]五毒教-梦茧旧线'));
     } else if (world === '凡界' && start.story === 'story-wanderer-ruined-temple' && !archive.includes('残简之秘') &&
@@ -64,7 +67,7 @@ if (!worldAdvance && !discussion && !recordingDiscussion) {
   // 待回应先收束；每轮只选一个小事件集合，与长线独立。
   const pending = decision.daily.filter(d => event.进度?.[d.name]?.名称);
   const matchDailyRegion = (loc, target) => !target || (Array.isArray(target) ? target.some(t => !t || loc.includes(t)) : loc.includes(target));
-  const daily = pending.length ? pending : decision.daily.filter(d => (d.world || '凡界') === world && (!region || matchDailyRegion(region, d.region)));
+  const daily = pending.length ? pending : traditionalEarth ? [] : decision.daily.filter(d => (d.world || '凡界') === world && (!region || matchDailyRegion(region, d.region)));
   for (const d of daily) {
     const text = await getwi(d.entry, { reportDaily: value => { signal = value; } });
     if (!signal) continue;
